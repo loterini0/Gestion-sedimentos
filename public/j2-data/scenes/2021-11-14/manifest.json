@@ -1,0 +1,74 @@
+{
+  "schema_version": "j2-1.0",
+  "dataset_version": "amani-2021-11-14-v1",
+  "prepared_on": "2026-11-30",
+  "reservoir": {
+    "id": "amani",
+    "name": "Amaní",
+    "region": "Caldas, Colombia",
+    "display_center": [
+      -74.912,
+      5.49
+    ]
+  },
+  "image": {
+    "url": "amani_web.jpg",
+    "geotiff_url": "amani_rgb_georreferenciada.tif",
+    "worldfile_url": "amani_web.jgw",
+    "projection_url": "amani_web.prj",
+    "bounds": [
+      -74.99007161347151,
+      5.350033992257518,
+      -74.84002122566291,
+      5.600017891784976
+    ],
+    "display_crs": "EPSG:3857",
+    "source_crs": "EPSG:32618",
+    "width": 1100,
+    "height": 1841,
+    "source_resolution_m": 10,
+    "acquired_at": "2021-11-14T15:31:29.322000Z",
+    "source": "Copernicus Sentinel-2 L2A · catálogo Earth Search",
+    "scene_id": "S2B_18NWM_20211114_0_L2A",
+    "scene_cloud_cover_pct": 20.108766,
+    "data_type": "observed",
+    "bands": [
+      "B04",
+      "B03",
+      "B02"
+    ],
+    "quality": "Vista RGB con compresión JPEG para visualización. Nubosidad del catálogo para la escena completa.",
+    "catalog_url": "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_18NWM_20211114_0_L2A"
+  },
+  "boundary": {
+    "url": "amani_boundary.geojson",
+    "crs": "EPSG:4326",
+    "data_type": "derived_provisional",
+    "method": "NDWI > 0.15; mayor componente conectado; simplificación de 20 m",
+    "mask_area_ha": 387.11,
+    "quality": "Umbral heurístico. Pendiente de revisión científica y control de nubes del recorte. El área corresponde a los píxeles de la máscara antes de simplificar."
+  },
+  "series": {
+    "url": "serie_demostracion.csv",
+    "variable": "valor_demostracion",
+    "label": "Valor de prueba",
+    "unit": "1",
+    "data_type": "demo",
+    "source": "Generación sintética determinista para probar la visualización",
+    "quality": "Valores ficticios, con un registro ausente para comprobar el tratamiento de vacíos."
+  },
+  "model_contract": {
+    "status": "pending_confirmation",
+    "variable": null,
+    "unit": null,
+    "model_version": null,
+    "question": "¿Qué variable entregará el modelo, en qué unidades y con qué formato espacial o temporal?"
+  },
+  "sha256": {
+    "amani_web.jpg": "d28831aa2f06b38319d1fea5dab23e66d11cdc7241400cdf7e434cbbc0b4a6b7",
+    "amani_rgb_georreferenciada.tif": "25db43316ea88735dd2899b0c131c6bf3f028d0b271ea539c967261dd507990b",
+    "amani_boundary.geojson": "b02f651b1bf93988c65db2e2e37bdca435095c8eab8447bea195db781c880f37",
+    "scene.stac.json": "322f98c61c5c8f8653c1ba9fa0fbcbb8b1039babc2686f22d2ab11337ead9673",
+    "serie_demostracion.csv": "8ee831d631c1ff80026db4c9c9920f39c5d7a23b8b0b46b3adbbcc315aa36718"
+  }
+}

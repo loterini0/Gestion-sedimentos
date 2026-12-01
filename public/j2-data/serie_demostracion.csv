@@ -1,0 +1,13 @@
+reservoir_id,date,variable,value,unit,data_type,source,quality,model_version
+amani,2021-01-06,valor_demostracion,0.32,1,demo,Generación sintética J2,demonstration,
+amani,2021-02-06,valor_demostracion,0.39,1,demo,Generación sintética J2,demonstration,
+amani,2021-03-06,valor_demostracion,0.36,1,demo,Generación sintética J2,demonstration,
+amani,2021-04-06,valor_demostracion,0.48,1,demo,Generación sintética J2,demonstration,
+amani,2021-05-06,valor_demostracion,,1,demo,Generación sintética J2,missing,
+amani,2021-06-06,valor_demostracion,0.57,1,demo,Generación sintética J2,demonstration,
+amani,2021-07-06,valor_demostracion,0.54,1,demo,Generación sintética J2,demonstration,
+amani,2021-08-06,valor_demostracion,0.46,1,demo,Generación sintética J2,demonstration,
+amani,2021-09-06,valor_demostracion,0.41,1,demo,Generación sintética J2,demonstration,
+amani,2021-10-06,valor_demostracion,0.47,1,demo,Generación sintética J2,demonstration,
+amani,2021-11-06,valor_demostracion,0.53,1,demo,Generación sintética J2,demonstration,
+amani,2021-12-06,valor_demostracion,0.5,1,demo,Generación sintética J2,demonstration,

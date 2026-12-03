@@ -1,0 +1,54 @@
+"""Build the authored Flutter client in a temporary Android project.
+
+Requires Flutter on PATH. Does not generate/store production signing keys.
+"""
+import argparse
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+
+root = pathlib.Path(__file__).resolve().parent
+parser = argparse.ArgumentParser()
+parser.add_argument('--test-only', action='store_true')
+parser.add_argument('--api-base-url', default='')
+args = parser.parse_args()
+if args.api_base_url and not args.api_base_url.startswith('https://'):
+    parser.error('The API origin must use HTTPS')
+if not shutil.which('flutter'):
+    raise SystemExit('Install Flutter stable and Android SDK, then rerun python3 mobile/build.py')
+with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
+    project = pathlib.Path(directory) / 'gestion_sedimentos'
+    def run(command):
+        subprocess.run(command, cwd=project, check=True)
+    subprocess.run(['flutter', 'create', '--platforms=android', '--org', 'co.edu.unal.sedimentos',
+                    '--project-name', 'gestion_sedimentos', '--no-pub', str(project)], check=True)
+    # Replace generated example source/tests; all authored files live in mobile/.
+    for name in ['lib', 'test', 'assets']:
+        shutil.rmtree(project / name, ignore_errors=True)
+        shutil.copytree(root / name, project / name)
+    shutil.copyfile(root / 'pubspec.yaml', project / 'pubspec.yaml')
+    manifest = project / 'android/app/src/main/AndroidManifest.xml'
+    android = 'http://schemas.android.com/apk/res/android'
+    ET.register_namespace('android', android)
+    tree = ET.parse(manifest)
+    ET.SubElement(tree.getroot(), 'uses-permission', {f'{{{android}}}name': 'android.permission.INTERNET'})
+    tree.find('application').set(f'{{{android}}}label', 'Gestión de sedimentos')
+    tree.write(manifest, encoding='utf-8', xml_declaration=True)
+    run(['flutter', 'pub', 'get'])
+    run(['flutter', 'analyze', '--no-fatal-infos'])
+    run(['flutter', 'test'])
+    if not args.test_only:
+        command = ['flutter', 'build', 'apk', '--debug']
+        if args.api_base_url:
+            command.append('--dart-define=API_BASE_URL=' + args.api_base_url)
+        run(command)
+        destination = root / 'build/gestion-sedimentos-demo.apk'
+        destination.parent.mkdir(exist_ok=True)
+        shutil.copyfile(project / 'build/app/outputs/flutter-apk/app-debug.apk', destination)
+        print('APK_OUTPUT=' + str(destination))
+    lock = project / 'pubspec.lock'
+    if lock.exists():
+        (root / 'build').mkdir(exist_ok=True)
+        shutil.copyfile(lock, root / 'build/pubspec.lock')

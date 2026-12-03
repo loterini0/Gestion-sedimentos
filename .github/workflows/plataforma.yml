@@ -1,0 +1,43 @@
+name: Plataforma web y Android
+on:
+  push:
+    branches: [main, 'feat/plataforma-web-android']
+    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
+  pull_request:
+    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plataforma-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  contract-and-access:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --experimental-strip-types --test scripts/test-platform.mts
+  android-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: python3 mobile/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gestion-sedimentos-android-demo
+          path: |
+            mobile/build/gestion-sedimentos-demo.apk
+            mobile/build/pubspec.lock
+          retention-days: 14

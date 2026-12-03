@@ -1,0 +1,22 @@
+name: gestion_sedimentos
+description: Cliente Android del proyecto de gestión de sedimentos en embalses.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+  flutter: '>=3.41.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_map: 8.4.0
+  latlong2: 0.9.1
+  http: ^1.5.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/amani.json
+    - assets/amani_boundary.geojson
+    - assets/demo_rgb.jpg

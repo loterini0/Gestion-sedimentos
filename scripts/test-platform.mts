@@ -1,12 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { parseObservations, observationsCsv, presentObservation } from '../lib/platform/contract.ts';
+import { parseObservations, parseObservationsCsv, observationsCsv, presentObservation } from '../lib/platform/contract.ts';
 import { allowed, type Principal } from '../lib/platform/access.ts';
 import { createPlatformApi, ApiError } from '../lib/platform/api.ts';
 import { supabaseAccess } from '../lib/platform/supabase.ts';
 const fixture=JSON.parse(await readFile(new URL('../public/platform-demo/amani.json',import.meta.url),'utf8'));
 const observations=parseObservations(fixture.observations);
+test('web and Flutter use exactly the same fixture',async()=>assert.equal(await readFile(new URL('../mobile/assets/amani.json',import.meta.url),'utf8'),await readFile(new URL('../public/platform-demo/amani.json',import.meta.url),'utf8')));
+test('CSV round trip preserves dates, negative values and missing quality gaps',()=>{
+ const source=observations.filter(r=>r.variable==='ndti_mediana');const parsed=parseObservationsCsv(observationsCsv(source));
+ assert.deepEqual(parsed,source.map(presentObservation));
+});
+test('CSV handles BOM, reordered columns, quoted commas and rejects bad headers',()=>{
+ const csv=observationsCsv([{...observations[0],fuente:'Fuente, con coma'}]);assert.equal(parseObservationsCsv('\uFEFF'+csv)[0].fuente,'Fuente, con coma');
+ assert.throws(()=>parseObservationsCsv('embalse,fecha\namani,2021-01-01'));assert.throws(()=>parseObservationsCsv('"unterminated'));
+});
 const reader:Principal={id:'user-1',email:'reader@example.invalid',role:'consulta',active:true,can_export:false,reservoirs:['amani']};
 function setup(user:Principal|null=reader, quota=true,configured=true){
   const audit:string[]=[];
@@ -59,6 +68,14 @@ test('period filter and bad dates',async()=>{
 test('cross-origin login and invalid JSON blocked',async()=>{
  const {handler}=setup();assert.equal((await handler(req('login',{method:'POST',headers:{Origin:'https://evil.invalid','Content-Type':'application/json'},body:'{}'}))).status,403);
  assert.equal((await handler(req('login',{method:'POST',headers:{'Content-Type':'application/json'},body:'bad'}))).status,400);
+});
+test('oversized login stops before authentication',async()=>{
+ const {handler}=setup();assert.equal((await handler(req('login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'x@example.invalid',password:'x'.repeat(3000)})}))).status,413);
+});
+test('successful login sets secure HttpOnly cookie, logout removes it',async()=>{
+ const {handler}=setup();const response=await handler(req('login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'x@example.invalid',password:'test-only'})}));
+ assert.equal(response.status,200);const cookie=response.headers.get('set-cookie')!;for(const flag of ['HttpOnly','Secure','SameSite=Strict','Path=/api/v1'])assert.ok(cookie.includes(flag));
+ assert.ok((await handler(req('logout',{method:'POST'}))).headers.get('set-cookie')!.includes('Max-Age=0'));
 });
 test('Supabase adapter never trusts client role and checks current active membership',async()=>{
  const id='00000000-0000-0000-0000-000000000001';let active=true;

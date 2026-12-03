@@ -18,6 +18,14 @@ export interface ApiDependencies {
 const json = (data: unknown, status = 200, extra: Record<string,string> = {}) => new Response(JSON.stringify(data), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff',...extra},
 });
+async function smallJsonBody(request:Request) {
+  if(!request.body)throw new ApiError(400,'JSON inválido.');
+  const reader=request.body.getReader();const chunks:Uint8Array[]=[];let size=0;
+  try{while(true){const next=await reader.read();if(next.done)break;size+=next.value.byteLength;if(size>2048){await reader.cancel();throw new ApiError(413,'Solicitud demasiado grande.');}chunks.push(next.value);}}
+  finally{reader.releaseLock();}
+  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+  try{return JSON.parse(new TextDecoder().decode(bytes)) as Record<string,unknown>;}catch{throw new ApiError(400,'JSON inválido.');}
+}
 export function createPlatformApi(deps: ApiDependencies) {
   return async (request: Request): Promise<Response> => {
     try {
@@ -31,12 +39,11 @@ export function createPlatformApi(deps: ApiDependencies) {
       if (!deps.configured) throw new ApiError(503,'El acceso del equipo todavía no está configurado. La demostración no contiene resultados científicos.');
       if (path === '/api/v1/login' && request.method === 'POST') {
         if (!request.headers.get('content-type')?.startsWith('application/json')) throw new ApiError(415,'Use JSON.');
-        const text = await request.text();
-        if (text.length > 2048) throw new ApiError(413,'Solicitud demasiado grande.');
-        let body: Record<string,unknown>;
-        try { body=JSON.parse(text); } catch { throw new ApiError(400,'JSON inválido.'); }
+        const body=await smallJsonBody(request);
         if (!body || typeof body.email !== 'string' || typeof body.password !== 'string' || body.password.length > 512 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) throw new ApiError(400,'Correo o contraseña inválidos.');
         // Distributed quota in PostgreSQL, not an in-memory per-worker counter.
+        const ip=request.headers.get('cf-connecting-ip')??'unknown';
+        if (!await deps.consume(`login-ip:${ip.slice(0,64)}`,20,60)) throw new ApiError(429,'Demasiados intentos. Espere un minuto.');
         if (!await deps.consume(`login:${body.email.toLowerCase()}`,5,60)) throw new ApiError(429,'Demasiados intentos. Espere un minuto.');
         const session = await deps.login(body.email,body.password);
         if (!/^[a-zA-Z0-9._-]+$/.test(session.access_token)) throw new ApiError(502,'Sesión no válida.');

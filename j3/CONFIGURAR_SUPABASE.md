@@ -1,0 +1,29 @@
+# Crear el proyecto de acceso y datos
+
+Estado: pendiente. Este documento no indica que exista una cuenta o base ya configurada.
+
+## Lo que debe preparar Juan Manuel
+
+1. Abrir https://supabase.com/dashboard y crear o iniciar sesión en una cuenta propia o autorizada por el proyecto. La creación de cuenta y aceptación de condiciones corresponde al titular.
+2. Crear una organización en el plan Free, si no tiene una. No seleccionar un plan de pago para esta primera configuración.
+3. Crear un proyecto llamado `gestion-sedimentos`. Elegir una región disponible cercana a Colombia y guardar la contraseña de la base en un gestor de contraseñas. No enviarla al chat ni subirla a GitHub.
+4. Esperar a que el proyecto termine de aprovisionarse. Conservar el nombre y la URL del panel del proyecto para continuar con la configuración.
+
+La URL del proyecto se puede compartir para identificarlo; no concede acceso administrativo por sí sola. No publique claves secretas, contraseña de base ni claves de servicio.
+
+## Configuración técnica siguiente
+
+- Revisar y ejecutar una sola vez `supabase/001_access.sql`. Crea perfiles, cuotas y auditoría, con acceso de cliente denegado por defecto, además de un bucket privado para futuros originales.
+- Desactivar las altas abiertas en Authentication. Configurar las invitaciones y recuperación de acceso del equipo, junto con el proveedor de correo correspondiente.
+- Crear las cuentas autorizadas y sus perfiles. El perfil comienza desactivado y sin embalses; debe concederse acceso explícitamente.
+- Configurar en el servidor las tres variables indicadas en `README.md`. La APK solo recibe el origen HTTPS de la API; nunca una clave administrativa.
+- Probar con un usuario de consulta y uno con permiso de exportación. Comprobar rechazos sin sesión y con URL directa, revocación y cuotas contra la base real.
+- Acordar quién será administrador y cómo se transferirá el proyecto a la institución.
+
+## Sobre el alojamiento
+
+El sitio actual sigue privado mediante ChatGPT. La APK no puede reutilizar automáticamente esa sesión. Para conectar Android habrá que desplegar la API en un origen accesible desde el teléfono, conservando autenticación y productos privados. No se cambiará la audiencia del sitio como atajo.
+
+El plan gratuito tiene cuotas y puede pausarse por inactividad. Primero se medirán los productos reales de Óscar. No se promete costo cero para cualquier volumen ni disponibilidad institucional sin mantenimiento.
+
+Referencia oficial de planes: https://supabase.com/pricing

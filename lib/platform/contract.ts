@@ -58,3 +58,29 @@ export function observationsCsv(rows: Observation[]): string {
   };
   return [FIELDS.join(','), ...rows.map(row => FIELDS.map(field => cell(presentObservation(row)[field])).join(','))].join('\r\n') + '\r\n';
 }
+/** RFC 4180 subset: comma delimiter, quoted fields and embedded newlines. */
+export function parseObservationsCsv(text: string): Observation[] {
+  const records: string[][]=[];let record:string[]=[],cell='',quoted=false,closed=false;
+  text=text.replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=c;continue;}
+    if(c==='"'){if(cell||closed)throw Error('Comillas inválidas en CSV.');quoted=true;continue;}
+    if(c===','||c==='\n'||c==='\r'){
+      record.push(cell);cell='';closed=false;
+      if(c!==','){if(c==='\r'&&text[i+1]==='\n')i++;if(record.some(v=>v!==''))records.push(record);record=[];}
+      continue;
+    }
+    if(closed)throw Error('Contenido después de comillas CSV.');
+    cell+=c;
+  }
+  if(quoted)throw Error('Comillas sin cerrar en CSV.');
+  if(cell||record.length){record.push(cell);if(record.some(v=>v!==''))records.push(record);}
+  const header=records.shift();
+  if(!header||header.length!==FIELDS.length||new Set(header).size!==FIELDS.length||FIELDS.some(f=>!header.includes(f)))throw Error('La cabecera debe contener los diez campos acordados.');
+  return parseObservations(records.map((cells,i)=>{
+    if(cells.length!==header.length)throw Error(`Fila CSV ${i+2}: cantidad de columnas inválida.`);
+    const row=Object.fromEntries(header.map((key,j)=>[key,cells[j]]));
+    return {...row,valor:row.valor===''?null:Number(row.valor),cobertura_pct:row.cobertura_pct===''?NaN:Number(row.cobertura_pct)};
+  }));
+}

@@ -29,6 +29,8 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
         shutil.rmtree(project / name, ignore_errors=True)
         shutil.copytree(root / name, project / name)
     shutil.copyfile(root / 'pubspec.yaml', project / 'pubspec.yaml')
+    if (root / 'pubspec.lock').exists():
+        shutil.copyfile(root / 'pubspec.lock', project / 'pubspec.lock')
     manifest = project / 'android/app/src/main/AndroidManifest.xml'
     android = 'http://schemas.android.com/apk/res/android'
     ET.register_namespace('android', android)
@@ -40,13 +42,18 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
     run(['flutter', 'analyze', '--no-fatal-infos'])
     run(['flutter', 'test'])
     if not args.test_only:
-        command = ['flutter', 'build', 'apk', '--debug']
+        # Optimize the trial APK for current ARM64 phones. The generated template
+        # uses the Android debug signing key; production signing is a separate step.
+        gradle = (project / 'android/app/build.gradle.kts').read_text()
+        if 'signingConfigs.getByName("debug")' not in gradle:
+            raise SystemExit('Review the generated Android signing configuration before building the trial APK')
+        command = ['flutter', 'build', 'apk', '--release', '--target-platform', 'android-arm64']
         if args.api_base_url:
             command.append('--dart-define=API_BASE_URL=' + args.api_base_url)
         run(command)
         destination = root / 'build/gestion-sedimentos-demo.apk'
         destination.parent.mkdir(exist_ok=True)
-        shutil.copyfile(project / 'build/app/outputs/flutter-apk/app-debug.apk', destination)
+        shutil.copyfile(project / 'build/app/outputs/flutter-apk/app-release.apk', destination)
         print('APK_OUTPUT=' + str(destination))
     lock = project / 'pubspec.lock'
     if lock.exists():

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChartNoAxesCombined, Database, Download, FileText, Info, Layers, MapPinned, RefreshCw, Satellite } from 'lucide-react';
+import { ChartNoAxesCombined, Database, Download, Info, Layers, MapPinned, RefreshCw, Satellite } from 'lucide-react';
 import MapViewer from '../components/j2/MapViewer';
 import SeriesChart from '../components/j2/SeriesChart';
 import { loadJ2Dataset, monthLabel, parseSeriesCsv, saveTextFile, validateBoundary, type J2Dataset, type SeriesRow } from '../lib/j2-data';
@@ -155,18 +155,17 @@ export default function J2Page() {
   return (
     <div className="j2-app">
       <header className="j2-header">
-        <a className="j2-brand" href="/"><Database size={29} /><span>HERMES 64400</span></a>
+        <a className="j2-brand" href="/"><Database size={29} /><span>Gestión de sedimentos</span></a>
         <span className="j2-header-context">UNAL · Sede Manizales</span>
-        <a className="j2-outline-button" href="/j2-data/Informe_J2_Arquitectura.pdf" download><FileText size={17} /> Informe J2</a>
       </header>
       <main className="j2-main">
         <div className="j2-page-title">
-          <div><span className="j2-overline">INVESTIGACIÓN · DISEÑO Y DATOS GEOESPACIALES · J2</span><h1>Gestión de sedimentos en represas de Colombia</h1><p>Innovación en el Uso de Imágenes Satelitales y Simulación Numérica para la Gestión de Sedimentos en Represas de Colombia.</p></div>
-          <div className="j2-project-label">HERMES 64400<small>Catálogo de imágenes · J2</small></div>
+          <div><span className="j2-overline">OBSERVACIÓN SATELITAL DE EMBALSES</span><h1>Gestión de sedimentos en embalses</h1><p>Consulta geoespacial de imágenes satelitales y series temporales. Caso de estudio: Amaní, Caldas.</p></div>
+          <div className="j2-project-label">Amaní<small>Catálogo de imágenes satelitales</small></div>
         </div>
         <div className="j2-data-notice"><Info size={21} /><p><strong>La procedencia acompaña cada vista.</strong> {importedBoundary || importedSeries ? 'La imagen es observada. Los archivos importados se muestran sin verificación científica y conservan la procedencia indicada.' : 'La imagen es observada, el contorno es una derivación provisional y la serie de ejemplo contiene valores ficticios.'} La variable del modelo está pendiente de confirmar.</p></div>
         <nav className="j2-tabs" aria-label="Vistas de la demostración" role="tablist">
-          {[{ id: 'viewer', title: 'Visor geográfico', icon: MapPinned }, { id: 'series', title: 'Evolución temporal', icon: ChartNoAxesCombined }, { id: 'data', title: 'Datos y diseño', icon: Database }].map(item => (
+          {[{ id: 'viewer', title: 'Visor geográfico', icon: MapPinned }, { id: 'series', title: 'Evolución temporal', icon: ChartNoAxesCombined }, { id: 'data', title: 'Datos y fuentes', icon: Database }].map(item => (
             <button key={item.id} role="tab" aria-selected={tab === item.id} aria-controls={`panel-${item.id}`} className={tab === item.id ? 'is-active' : ''} onClick={() => setTab(item.id)}><item.icon size={19} />{item.title}</button>
           ))}
         </nav>
@@ -181,7 +180,7 @@ export default function J2Page() {
                 <label>Fecha de adquisición<select aria-label="Fecha de adquisición" value={dataset.manifest.image.scene_id} disabled={sceneLoading} onChange={event => { const scene = availableScenes.find(item => item.scene_id === event.target.value); if (scene) void openScene(scene); }}>{availableScenes.map(scene => <option key={scene.scene_id} value={scene.scene_id}>{dateLabel(scene.acquired_at.slice(0,10))} · nubes {formatNumber(scene.cloud_cover_pct, 1)} %</option>)}</select></label>
                 <label>Nubosidad de escena<select aria-label="Filtrar por nubosidad" value={maxCloud} disabled={sceneLoading} onChange={event => changeCloud(Number(event.target.value))}><option value={100}>Todas las escenas</option><option value={20}>Hasta 20 %</option><option value={10}>Hasta 10 %</option></select></label>
                 <div className="j2-catalog-navigation"><button className="j2-outline-button" disabled={sceneLoading || sceneIndex <= 0} onClick={() => void openScene(availableScenes[sceneIndex - 1])}>Anterior</button><button className="j2-outline-button" disabled={sceneLoading || sceneIndex < 0 || sceneIndex >= availableScenes.length - 1} onClick={() => void openScene(availableScenes[sceneIndex + 1])}>Siguiente</button></div>
-                <p role="status">{sceneLoading ? 'Cargando la nueva escena. Se conserva la anterior hasta completar la lectura.' : `${availableScenes.length} escenas disponibles · catálogo servido por API del prototipo`}</p>
+                <p role="status">{sceneLoading ? 'Cargando la nueva escena. Se conserva la anterior hasta completar la lectura.' : `${availableScenes.length} escenas disponibles`}</p>
               </section>
               <div className="j2-model-status"><Info size={19} /><p><strong>Sin resultado del modelo para esta escena.</strong> Imagen observada y contorno provisional del {dateLabel(imageDate)}. La serie de demostración se consulta por separado.</p></div>
               <section id="panel-viewer" role="tabpanel" className="j2-viewer-layout">
@@ -207,13 +206,11 @@ export default function J2Page() {
               <div className="j2-import-series"><input ref={seriesInput} type="file" accept=".csv,text/csv" hidden onChange={event => { importFile(event.target.files?.[0], 'series'); event.target.value = ''; }} /><button className="j2-outline-button" onClick={() => seriesInput.current?.click()}>Abrir un CSV local</button><small>Los archivos se procesan durante esta sesión del navegador.</small></div>
             </section>}
             {tab === 'data' && <section id="panel-data" role="tabpanel" className="j2-data-panel">
-              <div className="j2-section-heading"><div><h2>Datos con procedencia y un contrato común</h2><p>Escena {dataset.manifest.image.scene_id} · paquete {dataset.manifest.dataset_version} · esquema {dataset.manifest.schema_version}</p></div><button className="j2-outline-button" onClick={() => saveTextFile('manifest_j2.json', JSON.stringify(dataset.manifest, null, 2))}><Download size={17} /> Manifiesto</button></div>
+              <div className="j2-section-heading"><div><h2>Procedencia de los datos</h2><p>Escena {dataset.manifest.image.scene_id} · paquete {dataset.manifest.dataset_version} · esquema {dataset.manifest.schema_version}</p></div><button className="j2-outline-button" onClick={() => saveTextFile('manifest_j2.json', JSON.stringify(dataset.manifest, null, 2))}><Download size={17} /> Manifiesto</button></div>
               <div className="j2-source-cards"><article><span className="j2-source-badge observed">Observado</span><h3>Imagen RGB</h3><p>Sentinel-2 L2A del {imageDate}. Recorte georreferenciado y vista comprimida para consultar en navegador.</p><a href={dataset.manifest.image.catalog_url} target="_blank" rel="noreferrer">Consultar escena en el catálogo</a></article><article><span className="j2-source-badge provisional">Derivado provisional</span><h3>Contorno de agua</h3><p>NDWI mayor que 0,15, componente conectado más grande y simplificación de 20 m. Área de píxeles antes de simplificar.</p><a href={new URL(dataset.manifest.boundary.url, dataset.assetBaseUrl).href} download>Descargar GeoJSON</a></article><article><span className="j2-source-badge demo">Demostración</span><h3>Serie temporal</h3><p>Doce registros sintéticos para probar fechas, unidades y valores ausentes. Variable del modelo pendiente.</p><a href={new URL(dataset.manifest.series.url, dataset.assetBaseUrl).href} download>Descargar CSV de ejemplo</a></article></div>
-              <div className="j2-architecture"><h2>Cómo se conectan los componentes</h2><div className="j2-architecture-steps"><article><strong>Procesamiento</strong><p>El equipo investigador prepara imágenes y resultados con Python o Earth Engine.</p></article><article><strong>Acceso a datos</strong><p>La API del prototipo entrega el catálogo. Un lector valida cada manifiesto, GeoJSON y CSV; el contrato está preparado para un servicio Python.</p></article><article><strong>Interfaz</strong><p>El visor, la tabla y la gráfica consumen datos validados con fecha, unidad y procedencia.</p></article></div></div>
-              <div className="j2-decision"><Info size={23} /><div><h3>Pregunta para la reunión</h3><p>¿Qué variable entregará el modelo, en qué unidades y con qué representación espacial o temporal?</p><small>Los campos variable, unidad y versión del modelo quedan disponibles en el contrato.</small></div></div>
-              <div className="j2-downloads"><a className="j2-primary-button" href="/j2-data/Informe_J2_Arquitectura.pdf" download><FileText size={18} /> Descargar informe J2</a><button className="j2-outline-button" onClick={() => { setReload(value => value + 1); setNotice('Paquete original restaurado.'); }}><RefreshCw size={17} /> Restaurar datos de prueba</button></div>
+              <div className="j2-downloads"><button className="j2-outline-button" onClick={() => { setReload(value => value + 1); setNotice('Paquete original restaurado.'); }}><RefreshCw size={17} /> Restaurar datos de prueba</button></div>
             </section>}
-            <footer className="j2-footer"><span>Universidad Nacional de Colombia · Sede Manizales · Juan Manuel Lotero Rojo</span><span>Consulta de prueba · variable del modelo pendiente</span></footer>
+            <footer className="j2-footer"><span>Universidad Nacional de Colombia · Sede Manizales</span><span>Consulta de prueba · variable del modelo pendiente</span></footer>
           </>
         )}
       </main>

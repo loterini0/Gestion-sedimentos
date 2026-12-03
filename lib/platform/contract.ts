@@ -81,6 +81,6 @@ export function parseObservationsCsv(text: string): Observation[] {
   return parseObservations(records.map((cells,i)=>{
     if(cells.length!==header.length)throw Error(`Fila CSV ${i+2}: cantidad de columnas inválida.`);
     const row=Object.fromEntries(header.map((key,j)=>[key,cells[j]]));
-    return {...row,valor:row.valor===''?null:Number(row.valor),cobertura_pct:row.cobertura_pct===''?NaN:Number(row.cobertura_pct)};
+    return {...row,valor:row.valor.trim()===''?null:Number(row.valor),cobertura_pct:row.cobertura_pct.trim()===''?NaN:Number(row.cobertura_pct)};
   }));
 }

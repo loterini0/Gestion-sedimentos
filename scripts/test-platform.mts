@@ -16,6 +16,11 @@ test('CSV handles BOM, reordered columns, quoted commas and rejects bad headers'
  const csv=observationsCsv([{...observations[0],fuente:'Fuente, con coma'}]);assert.equal(parseObservationsCsv('\uFEFF'+csv)[0].fuente,'Fuente, con coma');
  assert.throws(()=>parseObservationsCsv('embalse,fecha\namani,2021-01-01'));assert.throws(()=>parseObservationsCsv('"unterminated'));
 });
+test('blank numeric CSV cells never become zero',()=>{
+ const partial={...observations[0],calidad:'parcial' as const,valor:null};
+ const csv=observationsCsv([partial]).replace(',"",',',"   ",');
+ assert.equal(parseObservationsCsv(csv)[0].valor,null);
+});
 const reader:Principal={id:'user-1',email:'reader@example.invalid',role:'consulta',active:true,can_export:false,reservoirs:['amani']};
 function setup(user:Principal|null=reader, quota=true,configured=true){
   const audit:string[]=[];

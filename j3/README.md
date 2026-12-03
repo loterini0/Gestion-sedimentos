@@ -26,6 +26,8 @@ La configuración NO está activa por defecto. Las rutas privadas devuelven 503 
 
 El sitio actual conserva su frontera privada de ChatGPT. Para que la APK conecte, desplegar la API en un origen autorizado accesible desde Android o configurar una integración soportada; nunca incluir un bypass de Sites en la aplicación. Cambiar el alojamiento no debe convertir los productos científicos en archivos públicos.
 
+La entrada portable está en `worker/index.ts`, con configuración en `worker/wrangler.jsonc`. Se comprobó su empaquetado con `wrangler deploy --dry-run`; no está desplegada. Reutiliza los mismos permisos y las cuotas en Supabase. Primero se requiere una cuenta Cloudflare autorizada y configurar sus tres secretos de servidor. La ruta de capas de esta primera API portable identifica RGB/contorno como recursos locales de la demostración, sin anunciar URLs remotas inexistentes. Web y Android consultarán las mismas cuentas y datos; los contadores de cuotas se comparten en la base.
+
 La migración reserva `sedimentos-originales` como bucket privado sin políticas de lectura del cliente. Los originales científicos aún no se importan ni sirven. Los recursos estáticos actuales son únicamente los ejemplos y productos provisionales ya usados en J2; la API nueva no convierte los enlaces antiguos en un sistema completo de exportación por roles.
 
 ## Rutas de API

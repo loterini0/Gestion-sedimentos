@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { parseObservations, observationsCsv, presentObservation } from '../lib/platform/contract.ts';
+import { allowed, type Principal } from '../lib/platform/access.ts';
+import { createPlatformApi, ApiError } from '../lib/platform/api.ts';
+import { supabaseAccess } from '../lib/platform/supabase.ts';
+const fixture=JSON.parse(await readFile(new URL('../public/platform-demo/amani.json',import.meta.url),'utf8'));
+const observations=parseObservations(fixture.observations);
+const reader:Principal={id:'user-1',email:'reader@example.invalid',role:'consulta',active:true,can_export:false,reservoirs:['amani']};
+function setup(user:Principal|null=reader, quota=true,configured=true){
+  const audit:string[]=[];
+  const handler=createPlatformApi({authenticate:async()=>{if(!user)throw new ApiError(401,'Inicie sesión');return user;},consume:async()=>quota,audit:async(_,action)=>{audit.push(action);},login:async()=>({access_token:'safe.token',expires_in:3600}),observations,reservoirs:[fixture.reservoir],layers:()=>({ndti:{status:'pending'}}),configured});
+  return {handler,audit};
+}
+const req=(path:string,init?:RequestInit)=>new Request(`https://project.invalid/api/v1/${path}`,init);
+test('fixture: 20 rows, five variables, all synthetic and quality gaps preserved',()=>{
+  assert.equal(observations.length,20);assert.equal(new Set(observations.map(r=>r.variable)).size,5);
+  assert.ok(observations.every(r=>r.tipo_dato==='demo'));
+  assert.equal(presentObservation(observations.find(r=>r.calidad==='parcial')!).valor,null);
+});
+for (const [name,change] of Object.entries({
+  'impossible date':{fecha:'2021-02-30'},'NDTI out of range':{variable:'ndti_mediana',unidad:'adimensional',valor:1.5018},
+  'unknown variable':{variable:'sedimentacion'},'false units':{variable:'ndti_mediana',unidad:'mg/L'},
+  'invalid coverage':{cobertura_pct:101},'null usable value':{valor:null,calidad:'valido'},
+  'unknown quality':{calidad:'ok'},'unknown type':{tipo_dato:'real'},'non-finite value':{valor:NaN},
+}))test(`reject ${name}`,()=>assert.throws(()=>parseObservations([{...observations[0],...change}])));
+test('reject duplicates',()=>assert.throws(()=>parseObservations([observations[0],observations[0]])));
+test('CSV escapes formula text, keeps missing values empty and negative numbers numeric',()=>{
+ const row={...observations.find(r=>r.variable==='ndti_mediana'&&r.calidad==='valido')!,fuente:'=HYPERLINK("bad")',valor:-0.2};
+ const csv=observationsCsv([row,{...row,calidad:'parcial'}]);
+ assert.ok(csv.includes("'=HYPERLINK"));assert.ok(csv.includes('"-0.2"'));assert.ok(csv.split('\r\n')[2].includes(',"",'));
+});
+test('readers cannot export, even with can_export forged true',()=>assert.equal(allowed({...reader,can_export:true},'export','amani'),false));
+test('inactive administrator denied and reservoir grants always checked',()=>{
+ assert.equal(allowed({...reader,role:'administrador',active:false},'view','amani'),false);
+ assert.equal(allowed({...reader,role:'administrador'},'export','other'),false);
+});
+test('unauthenticated protected API returns 401',async()=>assert.equal((await setup(null).handler(req('series?embalse=amani&variable=ndti_mediana'))).status,401));
+test('unconfigured service fails closed with 503',async()=>assert.equal((await setup(reader,true,false).handler(req('series?embalse=amani&variable=ndti_mediana'))).status,503));
+test('reader direct export URL returns 403',async()=>assert.equal((await setup().handler(req('exportar?embalse=amani&variable=ndti_mediana'))).status,403));
+test('investigator needs explicit export permission',async()=>assert.equal((await setup({...reader,role:'investigador'}).handler(req('exportar?embalse=amani&variable=ndti_mediana'))).status,403));
+test('authorized export is private, audited and redacts partial values',async()=>{
+ const {handler,audit}=setup({...reader,role:'investigador',can_export:true});const response=await handler(req('exportar?embalse=amani&variable=ndti_mediana'));
+ assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');assert.deepEqual(audit,['export_csv']);
+ const csv=await response.text();assert.ok(!csv.includes('"0.18"'));assert.ok(csv.includes('"0.12"'));
+});
+test('quota failure returns 429, never download bytes',async()=>assert.equal((await setup(reader,false).handler(req('embalses'))).status,429));
+test('request to non-granted reservoir denied',async()=>assert.equal((await setup().handler(req('series?embalse=other&variable=ndti_mediana'))).status,403));
+test('server series redact partial/invalid values and retain dates',async()=>{
+ const response=await setup().handler(req('series?embalse=amani&variable=ndti_mediana'));const data=await response.json() as {items:import('../lib/platform/contract.ts').Observation[]};
+ assert.equal(data.items.length,4);assert.deepEqual(data.items.map((r:{valor:number|null})=>r.valor),[0.12,null,null,0.21]);
+ assert.equal(response.headers.get('vary'),'Cookie, Authorization');
+});
+test('period filter and bad dates',async()=>{
+ const {handler}=setup();const data=await(await handler(req('series?embalse=amani&variable=area_agua&desde=2021-09-01&hasta=2021-10-01'))).json() as {count:number};assert.equal(data.count,2);
+ assert.equal((await handler(req('series?embalse=amani&variable=area_agua&desde=2021-02-30'))).status,400);
+});
+test('cross-origin login and invalid JSON blocked',async()=>{
+ const {handler}=setup();assert.equal((await handler(req('login',{method:'POST',headers:{Origin:'https://evil.invalid','Content-Type':'application/json'},body:'{}'}))).status,403);
+ assert.equal((await handler(req('login',{method:'POST',headers:{'Content-Type':'application/json'},body:'bad'}))).status,400);
+});
+test('Supabase adapter never trusts client role and checks current active membership',async()=>{
+ const id='00000000-0000-0000-0000-000000000001';let active=true;
+ const transport=(async(url:RequestInfo|URL)=>new Response(JSON.stringify(String(url).includes('/auth/')?{id,email:'x@example.invalid'}:[{role:'consulta',active,can_export:false,reservoirs:['amani']}]),{status:200})) as typeof fetch;
+ const auth=supabaseAccess({SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'server'},transport);
+ const request=req('session',{headers:{Authorization:'Bearer signed.token','X-Role':'administrador'}});
+ assert.equal((await auth.authenticate(request)).role,'consulta');active=false;await assert.rejects(()=>auth.authenticate(request),(e:unknown)=>e instanceof ApiError&&e.status===403);
+});

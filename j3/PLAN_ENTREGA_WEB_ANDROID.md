@@ -9,7 +9,6 @@ Estado: alcance de trabajo; las funciones pendientes descritas aquí todavía no
 - Conservar la web actual en React/TypeScript y desarrollar el cliente Android en Flutter.
 - Compartir entre ambos clientes la API, los usuarios, los permisos y los resultados científicos. Flutter no ejecutará un segundo procesamiento de imágenes.
 - Meta de versión candidata: 7 de diciembre en la mañana. El 8 queda para correcciones y validación; entrega prevista: 10 de diciembre.
-- Según lo informado por el usuario, la solicitud del tercer pago se puede presentar hasta el 14. Confirmar con la tutora el trámite y las evidencias; esta fecha no reemplaza la aceptación técnica.
 - El calendario es una meta condicionada a recibir datos utilizables, acceso al alojamiento y un entorno de compilación Android. No es una garantía de cierre sin esas dependencias.
 
 ## 2. Qué existe y qué falta
@@ -119,7 +118,6 @@ Al 3 de diciembre de 2026:
 | 7 de diciembre, mañana | Versión candidata, URL, APK firmada y comprobación en teléfono físico |
 | 8 de diciembre | Reserva de corrección y aceptación; documentación y evidencias cerradas |
 | 10 de diciembre | Entrega conjunta prevista |
-| Antes del 14, según trámite confirmado | Preparar y presentar los documentos de pago que corresponda |
 
 Si los productos científicos no llegan a tiempo, registrar la dependencia y acordar con la tutora qué evidencia se acepta. No declarar integrada la aplicación usando únicamente datos demo.
 

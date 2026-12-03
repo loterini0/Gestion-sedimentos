@@ -1,0 +1,13 @@
+import { spawnSync } from 'node:child_process';
+import { mkdir,copyFile,access } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const build=spawnSync(process.execPath,[fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url)),'build','--config','deploy/cloudflare/vite.config.ts'],{cwd:root,stdio:'inherit'});
+if(build.error)throw build.error;if(build.status!==0)process.exit(build.status??1);
+const destination=new URL('../deploy/cloudflare/dist/j2-data/',import.meta.url);
+await mkdir(destination,{recursive:true});
+// Curated demo visualizations; do not copy scientific originals from public/.
+for(const name of ['manifest.json','amani_web.jpg','amani_boundary.geojson','serie_demostracion.csv'])
+  await copyFile(new URL('../public/j2-data/'+name,import.meta.url),new URL(name,destination));
+await access(new URL('../deploy/cloudflare/dist/index.html',import.meta.url));
+console.log('External web build ready: deploy/cloudflare/dist; no ChatGPT Sites runtime.');

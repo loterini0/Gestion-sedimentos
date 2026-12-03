@@ -39,6 +39,8 @@ Comprobar catálogo y recursos: `node --experimental-strip-types scripts/validat
 
 ## Desarrollo web y Android
 
+**Alojamiento de entrega fuera de ChatGPT:** [configuración Cloudflare y Supabase](deploy/cloudflare/README.md). El sitio de ChatGPT es únicamente el prototipo de revisión. El despliegue externo requiere cuentas autorizadas y mantiene los datos detrás de inicio de sesión.
+
 La nueva vista está en `/plataforma`. Usa cinco variables y datos de demostración identificados. El acceso del equipo y la integración científica siguen pendientes de configuración.
 
 - [Estado, API y configuración](j3/README.md)

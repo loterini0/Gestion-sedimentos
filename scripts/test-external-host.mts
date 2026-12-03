@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createExternalHost } from '../lib/platform/external-host.ts';
+import { ApiError, type ApiDependencies } from '../lib/platform/api.ts';
+import type { Principal } from '../lib/platform/access.ts';
+import { readFile } from 'node:fs/promises';
+const reader:Principal={id:'test-user',email:'reader@example.invalid',active:true,role:'consulta',can_export:false,reservoirs:['amani']};
+function setup(user:Principal|null=reader,configured=true,quota=true){
+ let assetCalls=0;const audits:string[]=[];
+ const deps:ApiDependencies={authenticate:async()=>{if(!user)throw new ApiError(401,'Sin sesión');if(!configured)throw new ApiError(503,'Sin configurar');return user;},configured,consume:async()=>quota,audit:async(_,action)=>{audits.push(action);},login:async()=>({access_token:'test.token',expires_in:3600}),observations:[],reservoirs:[{id:'amani',name:'Amaní',region:'Caldas'}],layers:()=>[]};
+ const handler=createExternalHost(deps,{fetch:async()=>{assetCalls++;return new Response('PRIVATE ASSET',{headers:{'Content-Type':'text/plain','Cache-Control':'public, max-age=9999'}});}});
+ return {handler,count:()=>assetCalls,audits};
+}
+const req=(path:string,init?:RequestInit)=>new Request('https://gestion.example.invalid'+path,init);
+for(const path of ['/plataforma','/assets/main.js','/j2-data/amani_web.jpg','/j2-data/serie_demostracion.csv'])test('anonymous denied before fetching '+path,async()=>{
+ const app=setup(null);const response=await app.handler(req(path));assert.equal(response.status,302);assert.equal(response.headers.get('location'),'/login');assert.equal(app.count(),0);
+});
+test('disabled profile denied and asset never fetched',async()=>{const app=setup({...reader,active:false});assert.equal((await app.handler(req('/plataforma'))).status,403);assert.equal(app.count(),0);});
+test('no project grant denies even administrator',async()=>{const app=setup({...reader,role:'administrador',reservoirs:[]});assert.equal((await app.handler(req('/plataforma'))).status,403);});
+test('private response never inherits a public CDN cache policy',async()=>{const app=setup();const response=await app.handler(req('/assets/main.js'));assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(app.count(),1);});
+test('direct and encoded raster URLs require export permission',async()=>{for(const path of ['/j2-data/original.tif','/j2-data/original%2Etif']){const app=setup();assert.equal((await app.handler(req(path))).status,403);assert.equal(app.count(),0);}});
+test('authorized raster retrieval is audited',async()=>{const app=setup({...reader,role:'investigador',can_export:true});assert.equal((await app.handler(req('/j2-data/original.tif'))).status,200);assert.deepEqual(app.audits,['export_original']);});
+test('quota rejection never fetches assets',async()=>{const app=setup(reader,true,false);assert.equal((await app.handler(req('/plataforma'))).status,429);assert.equal(app.count(),0);});
+test('missing service configuration fails closed',async()=>{const app=setup(reader,false);assert.equal((await app.handler(req('/assets/main.js'))).status,503);assert.equal(app.count(),0);});
+test('login works without a ChatGPT identity and sets a root HttpOnly cookie',async()=>{
+ const app=setup();const response=await app.handler(req('/api/v1/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'x@example.invalid',password:'only-a-fixture'})}));
+ assert.equal(response.status,200);assert.ok(response.headers.get('set-cookie')!.includes('Path=/;'));assert.ok(response.headers.get('set-cookie')!.includes('HttpOnly'));
+ const logout=await app.handler(req('/api/v1/logout',{method:'POST'}));assert.ok(logout.headers.get('set-cookie')!.includes('Path=/; Max-Age=0'));
+});
+test('login shell does not include demo payload or private assets',async()=>{
+ const app=setup(null,false);const text=await(await app.handler(req('/login'))).text();assert.ok(text.includes('Acceso'));assert.ok(!text.includes('ndti_mediana'));assert.ok(!text.includes('ChatGPT'));assert.equal(app.count(),0);
+});
+test('Cloudflare must invoke the gate before its asset binding',async()=>{
+ const config=JSON.parse(await readFile(new URL('../deploy/cloudflare/wrangler.jsonc',import.meta.url),'utf8'));assert.equal(config.assets.run_worker_first,true);assert.equal(config.assets.binding,'ASSETS');
+});

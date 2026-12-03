@@ -14,6 +14,7 @@ export interface ApiDependencies {
   reservoirs: { id: string; name: string; region: string }[];
   layers(reservoir: string): unknown;
   configured: boolean;
+  cookiePath?: '/' | '/api/v1';
 }
 const json = (data: unknown, status = 200, extra: Record<string,string> = {}) => new Response(JSON.stringify(data), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff',...extra},
@@ -35,7 +36,8 @@ export function createPlatformApi(deps: ApiDependencies) {
       // Same-origin web; native requests have no Origin. Do not enable wildcard CORS.
       if (origin && origin !== url.origin) throw new ApiError(403,'Origen no autorizado.');
       if (path === '/api/v1/status' && request.method === 'GET') return json({schema_version:'1.0',mode:'demo',auth_configured:deps.configured,scientific_data_ready:false});
-      if (request.method === 'POST' && path === '/api/v1/logout') return json({ok:true},200,{'Set-Cookie':'sedimentos_session=; HttpOnly; Secure; SameSite=Strict; Path=/api/v1; Max-Age=0'});
+      const cookiePath=deps.cookiePath??'/api/v1';
+      if (request.method === 'POST' && path === '/api/v1/logout') return json({ok:true},200,{'Set-Cookie':`sedimentos_session=; HttpOnly; Secure; SameSite=Strict; Path=${cookiePath}; Max-Age=0`});
       if (!deps.configured) throw new ApiError(503,'El acceso del equipo todavía no está configurado. La demostración no contiene resultados científicos.');
       if (path === '/api/v1/login' && request.method === 'POST') {
         if (!request.headers.get('content-type')?.startsWith('application/json')) throw new ApiError(415,'Use JSON.');
@@ -48,7 +50,7 @@ export function createPlatformApi(deps: ApiDependencies) {
         const session = await deps.login(body.email,body.password);
         if (!/^[a-zA-Z0-9._-]+$/.test(session.access_token)) throw new ApiError(502,'Sesión no válida.');
         const maxAge=Math.min(Math.max(Math.floor(session.expires_in),1),3600);
-        return json(session,200,{'Set-Cookie':`sedimentos_session=${session.access_token}; HttpOnly; Secure; SameSite=Strict; Path=/api/v1; Max-Age=${maxAge}`});
+        return json(session,200,{'Set-Cookie':`sedimentos_session=${session.access_token}; HttpOnly; Secure; SameSite=Strict; Path=${cookiePath}; Max-Age=${maxAge}`});
       }
       if (request.method !== 'GET') throw new ApiError(405,'Método no permitido.');
       const user = await deps.authenticate(request);

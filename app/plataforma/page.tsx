@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Activity, ArrowDownToLine, Database, Layers, LockKeyhole, MapPinned, ShieldCheck, Smartphone } from 'lucide-react';
 import MapPanel from '../../components/j3/MapPanel';
@@ -24,7 +24,7 @@ function Chart({rows}:{rows:Observation[]}) {
     {points.map(p=><g key={p.row.fecha}>{p.y!==null?<circle cx={p.x} cy={p.y} r="6" fill="#007f88"><title>{p.row.fecha}: {p.row.valor} {p.row.unidad} · demo</title></circle>:<text x={p.x} y="100" textAnchor="middle" fill="#8b6871">Sin dato válido</text>}<text x={p.x} y="170" textAnchor="middle">{dateLabel(p.row.fecha)}</text></g>)}
   </svg>;
 }
-export default function PlatformPage() {
+export default function PlatformPage({externalHost=false}:{externalHost?:boolean}={}) {
   const [tab,setTab]=useState('map');
   const [variable,setVariable]=useState<Variable>('ndti_mediana');
   const [date,setDate]=useState('2021-11-01');
@@ -34,22 +34,30 @@ export default function PlatformPage() {
   const [showLogin,setShowLogin]=useState(false);
   const selectedRows=rows.filter(r=>r.variable===variable);
   const dates=Array.from(new Set(rows.map(r=>r.fecha))).sort();
+  async function teamData(signal?:AbortSignal){
+      const response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store',signal});const body=await response.json() as {error:string;user:Session};if(!response.ok)throw Error(body.error);
+      const nextSession=body.user as Session;
+      const result=await Promise.all((Object.keys(VARIABLES) as Variable[]).map(async value=>{
+        const result=await fetch(`/api/v1/series?embalse=amani&variable=${value}`,{credentials:'same-origin',cache:'no-store',signal});
+        const data=await result.json() as {error:string;items:Observation[]};if(!result.ok)throw Error(data.error);return data.items;
+      }));
+      return {rows:parseObservations(result.flat()),session:nextSession};
+  }
+  useEffect(()=>{
+    if(!externalHost)return;
+    const controller=new AbortController();
+    teamData(controller.signal).then(data=>{if(!controller.signal.aborted){setRows(data.rows);setSession(data.session);}}).catch(()=>{if(!controller.signal.aborted)window.location.replace('/login');});
+    return()=>controller.abort();
+  },[externalHost]);
   async function login(event:React.FormEvent){
     event.preventDefault();setBusy(true);setError('');
     try{
-      let response=await fetch('/api/v1/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
-      let body=await response.json() as {error:string;user:Session};if(!response.ok)throw Error(body.error);
-      response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store'});body=await response.json() as {error:string;user:Session};if(!response.ok)throw Error(body.error);
-      const nextSession=body.user as Session;
-      const result=await Promise.all((Object.keys(VARIABLES) as Variable[]).map(async value=>{
-        const result=await fetch(`/api/v1/series?embalse=amani&variable=${value}`,{credentials:'same-origin',cache:'no-store'});
-        const data=await result.json() as {error:string;items:Observation[]};if(!result.ok)throw Error(data.error);return data.items;
-      }));
-      setRows(parseObservations(result.flat()));
-      setSession(nextSession);setPassword('');setShowLogin(false);
+      const response=await fetch('/api/v1/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+      const body=await response.json() as {error:string};if(!response.ok)throw Error(body.error);
+      const data=await teamData();setRows(data.rows);setSession(data.session);setPassword('');setShowLogin(false);
     }catch(e){setError(e instanceof Error?e.message:'No se pudo iniciar sesión.');}finally{setBusy(false);}
   }
-  async function logout(){await fetch('/api/v1/logout',{method:'POST',credentials:'same-origin'});setSession(null);setRows(demo);setPassword('');setError('');}
+  async function logout(){try{const response=await fetch('/api/v1/logout',{method:'POST',credentials:'same-origin'});if(!response.ok)throw Error();setSession(null);setRows(demo);setPassword('');setError('');if(externalHost)window.location.replace('/login');}catch{setError('No se pudo cerrar la sesión. Inténtelo de nuevo.');}}
   async function download(){
     setError('');try{const response=await fetch(`/api/v1/exportar?embalse=amani&variable=${variable}`,{credentials:'same-origin'});if(!response.ok){const body=await response.json() as {error:string;user:Session};throw Error(body.error);}const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`amani-${variable}-demo.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(e instanceof Error?e.message:'Error de descarga.');}
   }

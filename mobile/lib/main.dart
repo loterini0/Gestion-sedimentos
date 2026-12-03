@@ -8,7 +8,8 @@ void main() => runApp(const SedimentosApp());
 const teal = Color(0xff007f88);
 const ink = Color(0xff173d49);
 class SedimentosApp extends StatelessWidget {
-  const SedimentosApp({super.key});
+  final DemoPackage? package;
+  const SedimentosApp({super.key, this.package});
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Gestión de sedimentos', debugShowCheckedModeBanner: false,
@@ -16,7 +17,7 @@ class SedimentosApp extends StatelessWidget {
       scaffoldBackgroundColor: const Color(0xfff3f7f9),
       appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: ink),
       inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), isDense: true)),
-    home: const ReservoirHome());
+    home: ReservoirHome(initialPackage: package));
 }
 
 String month(String date) {
@@ -26,7 +27,8 @@ String month(String date) {
 String valueLabel(double? value) => value == null ? 'Sin dato válido' : value.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '').replaceAll('.', ',');
 
 class ReservoirHome extends StatefulWidget {
-  const ReservoirHome({super.key});
+  final DemoPackage? initialPackage;
+  const ReservoirHome({super.key, this.initialPackage});
   @override State<ReservoirHome> createState() => _ReservoirHomeState();
 }
 class _ReservoirHomeState extends State<ReservoirHome> {
@@ -37,7 +39,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
   List<Observation>? remoteRows;
   final api = ApiClient();
   bool busy = false;
-  @override void initState() { super.initState(); load(); }
+  @override void initState() { super.initState(); if (widget.initialPackage != null) {package = widget.initialPackage;} else {load();} }
   @override void dispose() { api.dispose(); super.dispose(); }
   Future<void> load() async {
     try { final result = await DemoPackage.load(); if (mounted) setState(() {package = result; error = null;}); }

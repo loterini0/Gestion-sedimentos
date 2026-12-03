@@ -4,8 +4,7 @@ Innovación en el Uso de Imágenes Satelitales y Simulación Numérica para la G
 
 Universidad Nacional de Colombia, Sede Manizales. Entrega J2 de Juan Manuel Lotero Rojo. Este aplicativo funciona de manera independiente.
 
-[Repositorio privado del proyecto](https://github.com/loterini0/Gesti-n-sedimentos) · [Demostración privada](https://hermes-64400-geoespacial.iridescentstarfish2.chatgpt.site)
-
+[Repositorio privado del proyecto](https://github.com/loterini0/Gesti-n-sedimentos) 
 ## Ejecutar
 
 Necesitas Node.js 22.13 o superior y npm.

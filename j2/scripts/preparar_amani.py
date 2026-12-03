@@ -4,7 +4,7 @@ Requiere Python con GDAL y NumPy. Ejemplo, desde la raíz del repositorio
     python j2/scripts/preparar_amani.py --output public/j2-data
 
 La serie temporal de demostración y el contrato se mantienen en el repositorio.
-El contorno es provisional y requiere revisión del equipo investigador.
+
 """
 
 import argparse

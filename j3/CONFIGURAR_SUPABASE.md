@@ -1,8 +1,10 @@
 # Crear el proyecto de acceso y datos
 
-Estado: pendiente. Este documento no indica que exista una cuenta o base ya configurada.
+Estado al 5 de diciembre de 2026: proyecto `gestion-sedimentos` creado y estructura inicial aplicada. Proyecto: `ovvgvwknkvxypmafpygs`. API: https://ovvgvwknkvxypmafpygs.supabase.co. Cuentas de la aplicación y alojamiento externo pendientes.
 
-## Lo que debe preparar Juan Manuel
+La migración `20261205142337_initialize_private_sedimentos_platform` ya está aplicada; no volver a ejecutar la inicialización. Véase [estado y criterios](../deploy/ESTADO_Y_CRITERIOS.md).
+
+## Creación de una instalación nueva
 
 1. Abrir https://supabase.com/dashboard y crear o iniciar sesión en una cuenta propia o autorizada por el proyecto. La creación de cuenta y aceptación de condiciones corresponde al titular.
 2. Crear una organización en el plan Free, si no tiene una. No seleccionar un plan de pago para esta primera configuración.
@@ -13,7 +15,7 @@ La URL del proyecto se puede compartir para identificarlo; no concede acceso adm
 
 ## Configuración técnica siguiente
 
-- Revisar y ejecutar una sola vez `supabase/001_access.sql`. Crea perfiles, cuotas y auditoría, con acceso de cliente denegado por defecto, además de un bucket privado para futuros originales.
+- En una instalación nueva, revisar y ejecutar una sola vez `supabase/001_access.sql`. En el proyecto indicado ya se aplicó. Crea perfiles, cuotas, auditoría, embalses, series y catálogo de capas, con acceso de cliente denegado por defecto, además de un bucket privado para futuros originales.
 - Desactivar las altas abiertas en Authentication. Configurar las invitaciones y recuperación de acceso del equipo, junto con el proveedor de correo correspondiente.
 - Crear las cuentas autorizadas y sus perfiles. El perfil comienza desactivado y sin embalses; debe concederse acceso explícitamente.
 - Configurar en el servidor las tres variables indicadas en `README.md`. La APK solo recibe el origen HTTPS de la API; nunca una clave administrativa.

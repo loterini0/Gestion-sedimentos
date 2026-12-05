@@ -36,7 +36,7 @@ Puede utilizar la integración Git de Cloudflare con el repositorio privado `lot
 
 - Comando de construcción: `npm run build:external`
 - Comando de despliegue: `npm run deploy:external`
-- Nombre del Worker: `gestion-sedimentos`, igual que en la configuración.
+- Nombre del Worker: `gesti-n-sedimentos`, igual que en el panel y en la configuración.
 - Directorio raíz: raíz del repositorio.
 - Versión de Node: 24.
 - Archivo de configuración: `deploy/cloudflare/wrangler.jsonc`.
@@ -55,7 +55,7 @@ No ejecutar un despliegue real hasta seleccionar la cuenta autorizada. El regist
 
 En el Worker, configurar de forma privada las variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`. La clave de servicio debe ser un secreto de servidor; nunca una variable del build del navegador, un archivo en Git ni una clave dentro de la APK. Sin configuración, el portal no entrega datos privados y el acceso queda en preparación.
 
-## 4. Cómo se mantiene privado
+Si un registro indica `Missing script: "build:external"`, comprobar que la ejecución utilice `feat/plataforma-web-android`: `main` conserva el prototipo anterior mientras este cambio siga en revisión. En Settings > Build > Branch control, seleccionar esa rama. El comando de despliegue debe ser `npm run deploy:external`, que apunta a `deploy/cloudflare/wrangler.jsonc`. Un fallo durante inicialización o clonación, antes de ejecutar npm, requiere revisar el mensaje de infraestructura completo; no demuestra un error del código de la aplicación.\n\n## 4. Cómo se mantiene privado
 
 - El código del Worker se ejecuta antes de servir cualquier archivo (`run_worker_first: true`).
 - La pantalla de acceso es visible; mapas, código del portal y datos requieren una sesión verificada y un perfil activo con acceso a Amaní.

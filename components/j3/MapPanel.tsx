@@ -10,7 +10,7 @@ export default function MapPanel() {
   return <section className="p-map-panel" aria-label="Mapa de Amaní">
     <div className="p-panel-title"><div><h2>Visor geográfico</h2><p>RGB observado · 6 de agosto de 2021</p></div><span className="p-badge">Contorno provisional</span></div>
     {error?<p role="alert" className="p-error">{error}</p>:data?<MapViewer dataset={data} boundary={data.boundary} showImage={rgb} showBoundary={polygon} showBasemap={true} opacity={opacity}/>:<div className="p-loading" role="status">Cargando el mapa…</div>}
-    <div className="p-layer-controls"><label><input type="checkbox" checked={rgb} onChange={e=>setRgb(e.target.checked)}/> Imagen RGB</label><label><input type="checkbox" checked={polygon} onChange={e=>setPolygon(e.target.checked)}/> Contorno de agua</label><label>Opacidad <input aria-label="Opacidad RGB" type="range" min="0" max="1" step="0.1" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></label></div>
-    <p className="p-map-note">La capa espacial NDTI está pendiente de recibir de Óscar. La imagen y el contorno de J2 no representan mediciones de turbidez.</p>
+    <div className="p-layer-controls"><label><input type="checkbox" checked={rgb} onChange={e=>setRgb(e.target.checked)}/> Imagen RGB</label><label><input type="checkbox" checked={polygon} onChange={e=>setPolygon(e.target.checked)}/> Contorno de agua</label><label>Opacidad <input aria-label="Opacidad RGB" type="range" aria-valuetext={`${Math.round(opacity*100)} por ciento`} min="0" max="1" step="0.1" value={opacity} onChange={e=>setOpacity(Number(e.target.value))}/></label></div>
+    <p className="p-map-note">La capa espacial NDTI aún no está disponible. Esta imagen observada y su contorno provisional no representan mediciones de turbidez.</p>
   </section>;
 }

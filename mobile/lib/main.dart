@@ -87,16 +87,20 @@ class _ReservoirHomeState extends State<ReservoirHome> {
           DropdownButtonFormField<String>(initialValue: date, decoration: const InputDecoration(labelText: 'Mes de la serie'),
             items: dates.map((d) => DropdownMenuItem(value: d, child: Text(month(d)))).toList(), onChanged: (v) => setState(() => date = v!)),
           const SizedBox(height: 18),
-          LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 12, runSpacing: 12, children: variables.entries.map((entry) {
+          LayoutBuilder(builder: (context, constraints) {
+            final largeText = MediaQuery.textScalerOf(context).scale(14) > 19.6;
+            final columns = largeText || constraints.maxWidth < 360 ? 1 : constraints.maxWidth >= 900 ? 4 : constraints.maxWidth >= 600 ? 3 : 2;
+            return Wrap(spacing: 12, runSpacing: 12, children: variables.entries.map((entry) {
             final match = observations.where((row) => row.variable == entry.key && row.date == date);
             final row = match.isEmpty ? null : match.first;
-            return SizedBox(width: (constraints.maxWidth-12)/2, child: Card(margin: EdgeInsets.zero,
+            return SizedBox(width: (constraints.maxWidth-12*(columns-1))/columns, child: Card(margin: EdgeInsets.zero,
               child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(entry.value.$1, style: const TextStyle(fontSize: 14, color: Color(0xff59727c))), const SizedBox(height: 12),
                 Text(valueLabel(row?.value), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600, color: ink)),
                 const SizedBox(height: 8), Text('${entry.value.$2} · ${row?.quality == 'valido' ? 'Demo' : row?.quality.replaceAll('_', ' ') ?? 'sin registro'}', style: const TextStyle(fontSize: 12)),
               ]))));
-          }).toList())),
+          }).toList());
+          }),
           const SizedBox(height: 22), MapCard(package: data),
         ],
         if (tab == 1) ...[
@@ -115,7 +119,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
         ],
         if (tab == 2) ...[
           infoCard('Imagen RGB', 'Imagen observada Sentinel-2 del 6 de agosto de 2021. Catálogo Earth Search. Incluida en la APK de prueba.'),
-          infoCard('Contorno provisional', 'Derivación NDWI de J2; requiere revisión científica. No representa una validación del espejo de agua.'),
+          infoCard('Contorno provisional', 'Contorno derivado de NDWI; requiere revisión científica. No representa una validación del espejo de agua.'),
           infoCard('Series de demostración', 'Cinco variables, cuatro meses y 20 registros ficticios. La misma muestra se usa en web y Android.'),
           infoCard('Capa espacial NDTI', 'Pendiente del ráster de Óscar y de una leyenda comparable entre fechas.'),
           infoCard('Permisos', 'Consulta: visualizar. Investigador: exportar con permiso. Administrador: gestionar cuentas y publicar datos. Las cuentas todavía requieren configuración.'),

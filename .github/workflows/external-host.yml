@@ -2,9 +2,9 @@ name: Alojamiento externo privado
 on:
   push:
     branches: [main, 'feat/plataforma-web-android']
-    paths: ['deploy/cloudflare/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'lib/platform/**', 'app/plataforma/**', 'package.json']
+    paths: ['deploy/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/check-platform-ui.py', 'lib/platform/**', 'app/plataforma/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
   pull_request:
-    paths: ['deploy/cloudflare/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'lib/platform/**', 'app/plataforma/**', 'package.json']
+    paths: ['deploy/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/check-platform-ui.py', 'lib/platform/**', 'app/plataforma/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
 permissions:
   contents: read
 jobs:
@@ -19,4 +19,20 @@ jobs:
       - run: npm ci
       - run: node --experimental-strip-types --test scripts/test-platform.mts scripts/test-external-host.mts
       - run: npm run build:external
-      - run: npx wrangler deploy --dry-run --config deploy/cloudflare/wrangler.jsonc
+      - run: npx tsc --noEmit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Comprobar interfaz en navegador
+        run: |
+          npx vite preview --config deploy/cloudflare/vite.config.ts --host 127.0.0.1 --port 4173 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          python scripts/check-platform-ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: revision-interfaz
+          path: ui-checks/
+          retention-days: 14

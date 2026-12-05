@@ -2,7 +2,9 @@
 
 Innovación en el Uso de Imágenes Satelitales y Simulación Numérica para la Gestión de Sedimentos en Represas de Colombia.
 
-Universidad Nacional de Colombia, Sede Manizales. Entrega J2 de Juan Manuel Lotero Rojo. Este aplicativo funciona de manera independiente.
+Universidad Nacional de Colombia, Sede Manizales. Plataforma de investigación para consultar imágenes satelitales, indicadores relativos y series temporales de embalses.
+
+[Estado y criterios de la plataforma](deploy/ESTADO_Y_CRITERIOS.md). La interfaz institucional está en `/plataforma`; las entregas académicas se conservan como documentación técnica.
 
 [Repositorio privado del proyecto](https://github.com/loterini0/Gesti-n-sedimentos)
 
@@ -15,9 +17,9 @@ npm run install:ci
 npm run dev
 ```
 
-Abre la dirección indicada en la terminal. El visor está en la página principal.
+Abre la dirección indicada en la terminal y entra en `/plataforma`. La raíz conserva el prototipo académico anterior; el despliegue externo usa únicamente el portal institucional.
 
-Imagen real de Sentinel-2, contorno provisional y serie ficticia identificada. La variable y unidad del modelo siguen pendientes de confirmación.
+Imagen real de Sentinel-2, contorno provisional y serie ficticia identificada. Las cinco variables y sus unidades están acordadas; los productos definitivos del procesamiento siguen pendientes.
 
 Requisitos, arquitectura, contrato, informe y guion de exposición: `j2/`. Datos de prueba: `public/j2-data/`.
 
@@ -41,7 +43,7 @@ Comprobar catálogo y recursos: `node --experimental-strip-types scripts/validat
 
 **Alojamiento de entrega fuera de ChatGPT:** [configuración Cloudflare y Supabase](deploy/cloudflare/README.md). El sitio de ChatGPT es únicamente el prototipo de revisión. El despliegue externo requiere cuentas autorizadas y mantiene los datos detrás de inicio de sesión.
 
-La nueva vista está en `/plataforma`. Usa cinco variables y datos de demostración identificados. El acceso del equipo y la integración científica siguen pendientes de configuración.
+La nueva vista está en `/plataforma`. Usa cinco variables y datos de demostración identificados. La estructura privada de Supabase está creada; faltan las cuentas de la aplicación, el despliegue externo y la integración científica.
 
 - [Estado, API y configuración](j3/README.md)
 - [Cliente Flutter y APK de prueba](mobile/README.md)

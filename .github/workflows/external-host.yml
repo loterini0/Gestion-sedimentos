@@ -19,7 +19,7 @@ jobs:
       - run: npm ci
       - run: node --experimental-strip-types --test scripts/test-platform.mts scripts/test-external-host.mts
       - run: npm run build:external
-      - run: npx tsc --noEmit
+      - run: npx tsc --noEmit --project tsconfig.external.json
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

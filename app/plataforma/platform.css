@@ -22,3 +22,10 @@
 }
 @media(max-width:359px){.platform .p-metrics{grid-template-columns:1fr}.platform .p-brand small{line-height:1.5}}
 @media(prefers-reduced-motion:reduce){.platform *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* Preserve readable chart labels instead of shrinking the SVG on phones. */
+.platform .p-chart-wrap{overflow-x:auto}
+.platform .p-chart{min-width:740px;min-height:0;aspect-ratio:740/195;padding:14px 16px}
+.platform .p-chart text{font-size:14px}
+.platform .p-chart-hint{margin:0;padding:8px 24px 20px;font-size:14px;line-height:1.6;color:var(--muted)}
+@media(max-width:420px){.platform .p-filters label{flex-basis:100%;width:100%}.platform .p-panel-title label{width:100%}.platform .p-panel-title select{width:100%}}

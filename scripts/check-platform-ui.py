@@ -55,6 +55,8 @@ with sync_playwright() as playwright:
             assert not re.search(r'\bJ[23]\b', page.get_by_role('main').inner_text())
         page.get_by_role('navigation').get_by_role('button', name='Evolución temporal', exact=True).click()
         expect(page.get_by_role('table')).to_be_visible()
+        assert page.locator('.p-chart').bounding_box()['width'] >= 700
+        assert float(page.locator('.p-chart text').first.evaluate('(el) => getComputedStyle(el).fontSize').replace('px', '')) >= 14
         expect(page.get_by_role('button', name='Descargar CSV autorizado')).to_be_disabled()
         assert page.get_by_role('cell', name='Sin dato válido', exact=True).count() > 0
         page.screenshot(path=str(artifacts / f'series-{width}.png'), full_page=True)

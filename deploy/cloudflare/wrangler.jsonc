@@ -1,6 +1,6 @@
 {
   "$schema":"../../node_modules/wrangler/config-schema.json",
-  "name":"gestion-sedimentos",
+  "name":"gesti-n-sedimentos",
   "main":"worker.ts",
   "compatibility_date":"2026-12-03",
   "workers_dev":true,

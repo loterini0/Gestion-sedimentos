@@ -39,6 +39,7 @@ test('Cloudflare must invoke the gate before its asset binding',async()=>{
 test('deploy preserves dashboard runtime configuration and stores no Supabase credentials in git',async()=>{
  const config=JSON.parse(await readFile(new URL('../deploy/cloudflare/wrangler.jsonc',import.meta.url),'utf8'));
  assert.equal(config.keep_vars,true,'Wrangler otherwise deletes dashboard runtime variables on deploy');
+ assert.equal(config.keep_names,false,'Serialized browser functions must not depend on injected __name helpers');
  for(const key of ['SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY'])assert.equal(config.vars?.[key],undefined);
 });
 test('external HTTPS receives only the genuine origin, while private assets remain uncached',async()=>{

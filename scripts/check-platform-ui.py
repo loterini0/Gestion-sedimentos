@@ -21,7 +21,9 @@ audits = []
 
 def login_html(configured=True):
     return subprocess.run(['node', '--experimental-strip-types', '--input-type=module', '-e',
-        "import {loginHtml} from './lib/platform/login-page.ts';process.stdout.write(loginHtml(" + str(configured).lower() + "));"],
+        "import worker from './ui-worker/worker.js'; const env={ASSETS:{fetch:()=>new Response('No fixture asset')}};" +
+        ("Object.assign(env,{SUPABASE_URL:'https://fixture.example.invalid',SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service'});" if configured else '') +
+        "const response=await worker.fetch(new Request('https://fixture.example.invalid/login'),env);process.stdout.write(await response.text());"],
         cwd=root, check=True, capture_output=True, text=True).stdout
 
 def audit(page, name):

@@ -33,3 +33,11 @@ test('login shell does not include demo payload or private assets',async()=>{
 test('Cloudflare must invoke the gate before its asset binding',async()=>{
  const config=JSON.parse(await readFile(new URL('../deploy/cloudflare/wrangler.jsonc',import.meta.url),'utf8'));assert.equal(config.assets.run_worker_first,true);assert.equal(config.assets.binding,'ASSETS');
 });
+test('external HTTPS receives only the genuine origin, while private assets remain uncached',async()=>{
+ const app=setup();
+ for(const path of ['/login','/plataforma?private=fixture']){
+  const response=await app.handler(req(path));
+  assert.equal(response.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+ }
+});

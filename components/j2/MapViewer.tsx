@@ -22,11 +22,13 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
   const boundaryRef = useRef<GeoJsonLayer | null>(null);
   const [coordinates, setCoordinates] = useState('Toca el mapa para consultar coordenadas');
   const [failure, setFailure] = useState('');
+  const [basemapFailure, setBasemapFailure] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     setReady(false);
     setFailure('');
+    setBasemapFailure(false);
     setCoordinates('Toca el mapa para consultar coordenadas');
     let disposed = false;
     let resizeObserver: ResizeObserver | undefined;
@@ -44,7 +46,15 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
       const basemap = leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
         maxZoom: 17,
-      }).addTo(map);
+        // Identify the actual site without sharing private paths or query strings.
+        referrerPolicy: 'strict-origin-when-cross-origin',
+      });
+      basemap.once('tileerror', () => {
+        if (disposed) return;
+        basemap.remove();
+        basemapRef.current = null;
+        setBasemapFailure(true);
+      });
       basemapRef.current = basemap;
       const [west, south, east, north] = dataset.manifest.image.bounds;
       const imageBounds = leaflet.latLngBounds([south, west], [north, east]);
@@ -100,7 +110,7 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
   }
 
   return (
-    <div className="j2-map-frame">
+    <><div className="j2-map-frame">
       <div ref={containerRef} className="j2-map-canvas" aria-label="Visor de imagen satelital georreferenciada y polígono de Amaní" />
       <div className="j2-map-heading"><span>Imagen real</span><strong>{dataset.manifest.image.acquired_at.slice(8,10)} de {monthLabel(dataset.manifest.image.acquired_at.slice(0,10))}</strong></div>
       <div className="j2-map-buttons">
@@ -111,5 +121,7 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
       {failure && <p className="j2-map-failure" role="alert">{failure}</p>}
       <div className="j2-map-coordinates" role="status">{coordinates}</div>
     </div>
+    {basemapFailure && <p className="j2-basemap-status" role="status">Mapa de referencia no disponible. Puede seguir consultando la imagen satelital, el contorno y las coordenadas sobre el fondo neutro.</p>}
+    </>
   );
 }

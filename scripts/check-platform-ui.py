@@ -92,6 +92,7 @@ with sync_playwright() as playwright:
     page.keyboard.press('Enter')
     expect(page.get_by_role('main')).to_be_focused()
     image_source = page.locator('.leaflet-image-layer').get_attribute('src')
+    expect(page.get_by_role('group', name='Elegir mes de la serie').get_by_role('button').nth(1)).to_have_attribute('aria-label', re.compile('parcial'))
     page.get_by_role('group', name='Elegir mes de la serie').get_by_role('button').nth(1).click()
     expect(page.get_by_label('Mes de la serie', exact=True)).to_have_value('2021-09-01')
     expect(page.locator('.p-date-context')).to_contain_text('septiembre de 2021')

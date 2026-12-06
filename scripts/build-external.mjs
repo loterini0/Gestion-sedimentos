@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir,copyFile,access } from 'node:fs/promises';
+import { mkdir,copyFile,access,readFile,writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { APPEARANCE_CSS, APPEARANCE_SCRIPT } from '../lib/platform/appearance.ts';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const build=spawnSync(process.execPath,[fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url)),'build','--config','deploy/cloudflare/vite.config.ts'],{cwd:root,stdio:'inherit'});
 if(build.error)throw build.error;if(build.status!==0)process.exit(build.status??1);
@@ -10,4 +11,8 @@ await mkdir(destination,{recursive:true});
 for(const name of ['manifest.json','amani_web.jpg','amani_boundary.geojson','serie_demostracion.csv'])
   await copyFile(new URL('../public/j2-data/'+name,import.meta.url),new URL(name,destination));
 await access(new URL('../deploy/cloudflare/dist/index.html',import.meta.url));
+const index=new URL('../deploy/cloudflare/dist/index.html',import.meta.url);
+const html=await readFile(index,'utf8');
+// Restore the same non-sensitive preference as /login before the first paint.
+await writeFile(index,html.replace('</head>',`<style>${APPEARANCE_CSS}</style><script>${APPEARANCE_SCRIPT}</script></head>`));
 console.log('External web build ready: deploy/cloudflare/dist; no ChatGPT Sites runtime.');

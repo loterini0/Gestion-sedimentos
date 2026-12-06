@@ -111,7 +111,7 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
 
   return (
     <><div className="j2-map-frame">
-      <div ref={containerRef} className="j2-map-canvas" aria-label="Visor de imagen satelital georreferenciada y polígono de Amaní" />
+      <div ref={containerRef} className="j2-map-canvas" role="region" aria-label="Visor de imagen satelital georreferenciada y polígono de Amaní. Use las flechas para desplazar el mapa y los botones para acercar o centrar." />
       <div className="j2-map-heading"><span>Imagen real</span><strong>{dataset.manifest.image.acquired_at.slice(8,10)} de {monthLabel(dataset.manifest.image.acquired_at.slice(0,10))}</strong></div>
       <div className="j2-map-buttons">
         <button aria-label="Acercar mapa" onClick={() => mapRef.current?.zoomIn()}>+</button>

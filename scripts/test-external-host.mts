@@ -4,6 +4,8 @@ import { createExternalHost } from '../lib/platform/external-host.ts';
 import { ApiError, type ApiDependencies } from '../lib/platform/api.ts';
 import type { Principal } from '../lib/platform/access.ts';
 import { readFile } from 'node:fs/promises';
+import { Script } from 'node:vm';
+import { APPEARANCE_CSS } from '../lib/platform/appearance.ts';
 const reader:Principal={id:'test-user',email:'reader@example.invalid',active:true,role:'consulta',can_export:false,reservoirs:['amani']};
 function setup(user:Principal|null=reader,configured=true,quota=true){
  let assetCalls=0;const audits:string[]=[];
@@ -44,5 +46,20 @@ test('external HTTPS receives only the genuine origin, while private assets rema
   const response=await app.handler(req(path));
   assert.equal(response.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
   assert.equal(response.headers.get('cache-control'),'private, no-store');
+ }
+});
+test('login scripts are valid JavaScript and unconfigured access remains disabled',async()=>{
+ const html=await(await setup(null,false).handler(req('/login'))).text();
+ for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))assert.doesNotThrow(()=>new Script(match[1]));
+ assert.match(html,/<button id="submit"[^>]*disabled/);
+ assert.match(html,/autocomplete="current-password"/);
+});
+test('both palettes meet text contrast 4.5:1 and control/focus contrast 3:1',()=>{
+ function luminance(hex:string){const parts=hex.slice(1).match(/../g)!.map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*parts[0]+.7152*parts[1]+.0722*parts[2];}
+ for(const block of APPEARANCE_CSS.matchAll(/:root(?:\[data-theme=light\])?\{([^}]+)\}/g)){
+  const colors=Object.fromEntries([...block[1].matchAll(/--p-([\w-]+):(#[\da-f]{6})/g)].map(m=>[m[1],m[2]]));
+  const check=(a:string,b:string,min:number)=>{const x=luminance(colors[a]),y=luminance(colors[b]);assert.ok((Math.max(x,y)+.05)/(Math.min(x,y)+.05)>=min,`${block[0].slice(0,22)} ${a}/${b} below ${min}`);};
+  for(const [a,b] of [['ink','bg'],['ink','surface'],['muted','surface'],['accent','surface'],['accent-ink','accent'],['warning-ink','warning-bg'],['info-ink','info-bg'],['error-ink','error-bg']])check(a,b,4.5);
+  for(const surface of ['bg','surface']){check('control',surface,3);check('focus',surface,3);}
  }
 });

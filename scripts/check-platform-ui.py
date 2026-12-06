@@ -6,6 +6,7 @@ Run with the Vite preview listening on 127.0.0.1:4173.
 import json
 import re
 import base64
+import subprocess
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -16,6 +17,22 @@ rows = [dict(r, valor=r['valor'] if r['calidad'] == 'valido' else None) for r in
 origin = 'http://127.0.0.1:4173'
 artifacts = root / 'ui-checks'
 artifacts.mkdir(exist_ok=True)
+audits = []
+
+def login_html(configured=True):
+    return subprocess.run(['node', '--experimental-strip-types', '--input-type=module', '-e',
+        "import {loginHtml} from './lib/platform/login-page.ts';process.stdout.write(loginHtml(" + str(configured).lower() + "));"],
+        cwd=root, check=True, capture_output=True, text=True).stdout
+
+def audit(page, name):
+    page.add_script_tag(path=str(root / 'node_modules/axe-core/axe.min.js'))
+    result = page.evaluate("""async () => {
+      const result = await axe.run(document, {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});
+      return {violations:result.violations,incomplete:result.incomplete.map(r=>({id:r.id,description:r.description,nodes:r.nodes.map(n=>n.target)})),passes:result.passes.length};
+    }""")
+    audits.append({'page': name, **result})
+    (artifacts / 'accesibilidad-automatizada.json').write_text(json.dumps(audits, indent=2, ensure_ascii=False))
+    assert not result['violations'], (name, result['violations'])
 
 def api(route):
     url = urlparse(route.request.url)
@@ -54,6 +71,16 @@ with sync_playwright() as playwright:
     expect(page.get_by_role('link', name='Saltar al contenido')).to_be_focused()
     page.keyboard.press('Enter')
     expect(page.get_by_role('main')).to_be_focused()
+
+    # Same palette and saved preference across the portal's three sections.
+    for mode in ['dark', 'light']:
+        if page.locator('html').get_attribute('data-theme') != mode:
+            page.get_by_role('button', name='Activar modo claro' if mode == 'light' else 'Activar modo oscuro', exact=True).click()
+        for label in ['Visor geográfico', 'Evolución temporal', 'Datos y acceso']:
+            page.get_by_role('navigation').get_by_role('button', name=label, exact=True).click()
+            audit(page, f'portal-{label}-{mode}')
+        page.get_by_role('navigation').get_by_role('button', name='Visor geográfico', exact=True).click()
+        page.screenshot(path=str(artifacts / f'visor-1366-{mode}.png'), full_page=True)
 
     for width in [320, 390, 768, 1366]:
         page.set_viewport_size({'width': width, 'height': 900})
@@ -94,6 +121,80 @@ with sync_playwright() as playwright:
     expect(fallback.locator('.leaflet-image-layer')).to_be_visible()
     expect(fallback.locator('.leaflet-tile')).to_have_count(0)
     fallback.screenshot(path=str(artifacts / 'mapa-sin-proveedor-390.png'), full_page=True)
+
+    # Render the actual server login response locally; mock credentials and APIs only.
+    signin = browser.new_page(viewport={'width': 1366, 'height': 900})
+    signin.on('pageerror', lambda error: failures.append(str(error)))
+    signin.route(origin + '/login', lambda route: route.fulfill(content_type='text/html', body=login_html()))
+    signin.route(origin + '/api/v1/**', api)
+    signin.route('https://tile.openstreetmap.org/**', serve_tile)
+    mode = {'response': 'reject'}
+    pending = []
+    def signin_api(route):
+        if mode['response'] == 'offline':
+            route.abort()
+        elif mode['response'] == 'pending':
+            pending.append(route)
+        elif mode['response'] == 'success':
+            route.fulfill(json={'ok': True})
+        else:
+            route.fulfill(status=403, json={'error': 'La cuenta no está autorizada por el proyecto.'})
+    signin.route(origin + '/api/v1/login', signin_api)
+    signin.goto(origin + '/login')
+    expect(signin.locator('html')).to_have_attribute('data-theme', 'dark')
+    signin.keyboard.press('Tab')
+    expect(signin.get_by_role('link', name='Saltar al inicio de sesión')).to_be_focused()
+    signin.keyboard.press('Enter')
+    expect(signin.locator('#acceso')).to_be_focused()
+    for theme in ['dark', 'light']:
+        if signin.locator('html').get_attribute('data-theme') != theme:
+            signin.get_by_role('button', name='Activar modo claro' if theme == 'light' else 'Activar modo oscuro', exact=True).click()
+        for width in [320, 390, 768, 1366]:
+            signin.set_viewport_size({'width': width, 'height': 900})
+            assert signin.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), (width, theme, 'login overflow')
+            for control in signin.locator('input,button,summary').all():
+                assert control.bounding_box()['height'] >= 44, (theme, width, control.get_attribute('id'))
+            signin.screenshot(path=str(artifacts / f'acceso-{width}-{theme}.png'), full_page=True)
+        audit(signin, f'acceso-{theme}')
+    signin.reload()
+    expect(signin.locator('html')).to_have_attribute('data-theme', 'light')
+    signin.get_by_role('button', name='Iniciar sesión', exact=True).click()
+    expect(signin.get_by_label('Correo electrónico', exact=True)).to_be_focused()
+    expect(signin.get_by_label('Correo electrónico', exact=True)).to_have_attribute('aria-invalid', 'true')
+    signin.get_by_label('Correo electrónico', exact=True).fill('consulta@example.invalid')
+    signin.get_by_label('Contraseña', exact=True).fill('synthetic-test-only')
+    signin.get_by_role('button', name='Mostrar contraseña', exact=True).click()
+    expect(signin.locator('#password')).to_have_attribute('type', 'text')
+    signin.get_by_role('button', name='Ocultar contraseña', exact=True).click()
+    expect(signin.locator('#password')).to_have_attribute('type', 'password')
+    signin.get_by_role('button', name='Iniciar sesión', exact=True).click()
+    expect(signin.get_by_role('alert')).to_have_text('La cuenta no está autorizada por el proyecto.')
+    expect(signin.get_by_role('alert')).to_be_focused()
+    expect(signin.get_by_role('button', name='Iniciar sesión', exact=True)).to_be_enabled()
+    audit(signin, 'acceso-error')
+    mode['response'] = 'offline'
+    signin.get_by_role('button', name='Iniciar sesión', exact=True).click()
+    expect(signin.get_by_role('alert')).to_contain_text('Revise su conexión')
+    expect(signin.get_by_role('button', name='Iniciar sesión', exact=True)).to_be_enabled()
+    mode['response'] = 'pending'
+    signin.clock.install()
+    signin.get_by_role('button', name='Iniciar sesión', exact=True).click()
+    expect(signin.locator('#submit')).to_be_disabled()
+    expect(signin.locator('#auth-status')).to_have_text('Verificando su cuenta…')
+    signin.clock.fast_forward(20001)
+    expect(signin.get_by_role('alert')).to_contain_text('La conexión tardó demasiado')
+    expect(signin.locator('#submit')).to_be_enabled()
+    mode['response'] = 'success'
+    signin.get_by_role('button', name='Iniciar sesión', exact=True).click()
+    expect(signin).to_have_url(origin + '/plataforma')
+    expect(signin.get_by_role('heading', name='Una vista del embalse', exact=True)).to_be_visible()
+    expect(signin.locator('html')).to_have_attribute('data-theme', 'light')
+    unconfigured = browser.new_page()
+    unconfigured.route(origin + '/login', lambda route: route.fulfill(content_type='text/html', body=login_html(False)))
+    unconfigured.goto(origin + '/login')
+    expect(unconfigured.get_by_role('button', name='Iniciar sesión', exact=True)).to_be_disabled()
+    expect(unconfigured.get_by_role('status').filter(has_text='El acceso del equipo está en preparación.')).to_be_visible()
+    audit(unconfigured, 'acceso-sin-configuracion')
     assert not failures, failures
     browser.close()
-print('PASS: reflujo, teclado, series y permisos; origen real en tiles simulados; imagen y polígono utilizables ante 403, sin consultar servidores OSM.')
+print('PASS: acceso, error, desconexión, espera y éxito simulados; claro/oscuro persistente; reflujo, teclado, permisos y mapa ante 403; auditoría axe WCAG AA sin violaciones detectadas.')

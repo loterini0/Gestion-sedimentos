@@ -95,6 +95,8 @@ with sync_playwright() as playwright:
                 expect(page.get_by_role('group', name='Capas y encuadre del mapa')).to_be_visible()
                 expect(page.locator('.leaflet-image-layer')).to_be_visible()
                 page.wait_for_function("document.querySelector('.leaflet-image-layer')?.naturalWidth > 0")
+                # Leaflet's lazy CSS must not override the opaque theme surface.
+                assert page.locator('.leaflet-control-attribution').evaluate('(el) => getComputedStyle(el).backgroundColor') == page.locator('.p-map-tools').evaluate('(el) => getComputedStyle(el).backgroundColor'), (mode, 'map attribution background')
             audit(page, f'portal-{label}-{mode}')
             if label == 'Datos y acceso':
                 page.screenshot(path=str(artifacts / f'datos-1366-{mode}.png'), full_page=True)

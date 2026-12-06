@@ -63,8 +63,8 @@
 .p-map-tools>.j2-map-fit:hover{background:var(--p-raised)}
 .p-map-panel .j2-map-coordinates{bottom:0;min-height:25px;display:flex;align-items:center;justify-content:flex-start;padding:4px 9px;border-top:1px solid var(--p-line);background:var(--p-surface);color:var(--p-muted);font-size:10px;text-align:left;line-height:1.5}
 .p-map-panel .leaflet-bottom{bottom:25px}
-.platform .leaflet-control-attribution{color:var(--p-muted);background:var(--p-surface);font:400 9px/1.6 var(--p-sans);box-shadow:none}
-.platform .leaflet-control-attribution a{color:var(--p-secondary);text-decoration:underline;text-underline-offset:2px}
+.platform .p-map-panel .leaflet-control-attribution{color:var(--p-muted);background:var(--p-surface);font:400 9px/1.6 var(--p-sans);box-shadow:none}
+.platform .p-map-panel .leaflet-control-attribution a{color:var(--p-secondary);text-decoration:underline;text-underline-offset:2px}
 .platform .leaflet-control-scale-line{border-color:var(--p-control);background:var(--p-surface);color:var(--p-ink);text-shadow:none;font-size:10px}
 .platform .leaflet-control{box-shadow:none}
 .platform .j2-basemap-status{margin:0;padding:6px 10px;background:var(--p-info-bg);color:var(--p-info-ink);font-size:11px;border-bottom:1px solid var(--p-line)}

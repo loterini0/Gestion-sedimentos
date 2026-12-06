@@ -11,7 +11,7 @@ export interface ApiDependencies {
   consume(key: string, limit: number, seconds: number): Promise<boolean>;
   audit(userId: string, action: string, reservoir: string): Promise<void>;
   observations: Observation[];
-  reservoirs: { id: string; name: string; region: string }[];
+  reservoirs: { id: string; name: string; region: string; manifest_url?:string }[];
   layers(reservoir: string): unknown;
   configured: boolean;
   cookiePath?: '/' | '/api/v1';

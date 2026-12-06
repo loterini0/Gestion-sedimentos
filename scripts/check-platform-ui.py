@@ -26,6 +26,12 @@ def login_html(configured=True):
         "const response=await worker.fetch(new Request('https://fixture.example.invalid/login'),env);process.stdout.write(await response.text());"],
         cwd=root, check=True, capture_output=True, text=True).stdout
 
+def public_html(path):
+    result = subprocess.run(['node', '--input-type=module', '-e',
+        "import worker from './ui-worker/worker.js';const response=await worker.fetch(new Request(" + json.dumps('https://fixture.example.invalid'+path) + "),{ASSETS:{fetch:()=>new Response('not used')}});process.stdout.write(JSON.stringify({status:response.status,html:await response.text()}));"],
+        cwd=root, check=True, capture_output=True, text=True)
+    return json.loads(result.stdout)
+
 def audit(page, name):
     page.add_script_tag(path=str(root / 'node_modules/axe-core/axe.min.js'))
     result = page.evaluate("""async () => {
@@ -45,6 +51,8 @@ def api(route):
     url = urlparse(route.request.url)
     if url.path.endswith('/session'):
         body = {'user': {'email': 'consulta@example.invalid', 'role': 'consulta', 'can_export': False, 'reservoirs': ['amani']}}
+    elif url.path.endswith('/embalses'):
+        body = {'items': [{**bundle['reservoir'], 'manifest_url':'/j2-data/manifest.json'}]}
     elif url.path.endswith('/series'):
         variable = parse_qs(url.query)['variable'][0]
         body = {'items': [r for r in rows if r['variable'] == variable]}
@@ -340,6 +348,106 @@ with sync_playwright() as playwright:
     expect(unconfigured.get_by_role('button', name='Iniciar sesión', exact=True)).to_be_disabled()
     expect(unconfigured.get_by_role('status').filter(has_text='El acceso del equipo está en preparación.')).to_be_visible()
     audit(unconfigured, 'acceso-sin-configuracion')
+    # A second reservoir is a browser-test fixture only, never a published project dataset.
+    switcher=browser.new_page(viewport={'width':1366,'height':900})
+    switcher.on('pageerror',lambda error:failures.append(str(error)))
+    switcher.route('https://tile.openstreetmap.org/**',serve_tile)
+    def multi_api(route):
+        url=urlparse(route.request.url)
+        if url.path.endswith('/session'):
+            route.fulfill(json={'user':{'email':'multi@example.invalid','role':'consulta','can_export':False,'reservoirs':['amani','test_second']}})
+        elif url.path.endswith('/embalses'):
+            route.fulfill(json={'items':[{**bundle['reservoir'],'manifest_url':'/j2-data/manifest.json'},{'id':'test_second','name':'Embalse de prueba B','region':'Fixture de navegador','manifest_url':'/reservoirs/test_second/manifest.json'}]})
+        elif url.path.endswith('/series'):
+            query=parse_qs(url.query);rid=query['embalse'][0];variable=query['variable'][0]
+            selected=[r for r in rows if r['variable']==variable]
+            if rid=='test_second':selected=[{**r,'embalse':rid,'valor':44.4 if r['calidad']=='valido' and variable=='area_agua' else r['valor']} for r in selected]
+            route.fulfill(json={'items':selected})
+        else:route.fulfill(status=403,json={'error':'Fixture sin permiso'})
+    switcher.route(origin+'/api/v1/**',multi_api)
+    def wrong_package(route):
+        name=Path(urlparse(route.request.url).path).name
+        if name in ['manifest.json','amani_boundary.geojson']:
+            route.fulfill(content_type='application/json',body=(root/'public/j2-data'/name).read_text())
+        elif name=='serie_demostracion.csv':route.fulfill(content_type='text/csv',body=(root/'public/j2-data'/name).read_text())
+        else:route.fulfill(status=404,body='Not a fixture asset')
+    switcher.route(origin+'/reservoirs/test_second/**',wrong_package)
+    switcher.goto(origin+'/plataforma?embalse=test_second')
+    expect(switcher.get_by_label('Embalse',exact=True)).to_have_value('test_second')
+    expect(switcher.locator('.p-location')).to_contain_text('Embalse de prueba B')
+    expect(switcher.locator('.p-metrics strong').first).to_have_text('44,4')
+    expect(switcher.get_by_role('alert')).to_contain_text('no corresponde al embalse seleccionado')
+    expect(switcher.locator('.leaflet-image-layer')).to_have_count(0)
+    switcher.get_by_label('Embalse',exact=True).select_option('amani')
+    expect(switcher.locator('.p-location')).to_contain_text('Amaní')
+    expect(switcher.locator('.p-metrics strong').first).to_have_text('10,6')
+    expect(switcher.locator('.leaflet-image-layer')).to_be_visible()
+    switcher.get_by_role('button',name='Copiar enlace de consulta',exact=True).click()
+    expect(switcher).to_have_url(re.compile(r'embalse=amani'))
+    # A public entry and catalog are independent of authentication and private API availability.
+    visitor = browser.new_page(viewport={'width':1366,'height':900})
+    visitor.on('pageerror', lambda error: failures.append(str(error)))
+    private_requests=[]
+    visitor.route(origin+'/api/v1/**', lambda route: (private_requests.append(route.request.url),route.fulfill(status=401,json={'error':'No session'})))
+    visitor.route('https://tile.openstreetmap.org/**', serve_tile)
+    def public_route(route):
+        url=urlparse(route.request.url);response=public_html(url.path+('?' + url.query if url.query else ''))
+        route.fulfill(status=response['status'],content_type='text/html',body=response['html'])
+    visitor.route(origin+'/',public_route)
+    visitor.route(origin+'/explorar*',public_route)
+    for path,label in [('/', 'inicio'),('/explorar','catalogo'),('/explorar?embalse=amani','muestra')]:
+        visitor.goto(origin+path)
+        if label=='inicio':
+            expect(visitor.get_by_role('heading',name='Gestión de sedimentos en embalses.')).to_be_visible()
+            assert visitor.locator('script[src*="leaflet"]').count()==0
+        elif label=='catalogo':
+            expect(visitor.get_by_role('heading',name='Explorar embalses',exact=True)).to_be_visible()
+            visitor.get_by_label('Buscar embalse').fill('Amani')
+            expect(visitor.locator('#reservoir-amani')).to_be_visible()
+            visitor.get_by_label('Buscar embalse').fill('no existe')
+            expect(visitor.locator('#reservoir-amani')).to_be_hidden()
+            expect(visitor.locator('#reservoir-empty')).to_be_visible()
+            visitor.get_by_label('Buscar embalse').fill('')
+        else:
+            expect(visitor.get_by_role('heading',name='Amaní',exact=True)).to_be_visible()
+            expect(visitor.locator('.leaflet-image-layer')).to_be_visible()
+            expect(visitor.locator('.leaflet-overlay-pane path').first).to_be_visible()
+            assert visitor.locator('#sample-metrics>div').count()==5
+            visitor.get_by_label('Mes de la serie',exact=True).select_option('2021-09-01')
+            expect(visitor.locator('#sample-metrics')).to_contain_text('Sin dato válido')
+            visitor.get_by_label('Mes de la serie',exact=True).select_option('2021-11-01')
+            visitor.get_by_label('Variable',exact=True).select_option('area_agua')
+            expect(visitor.locator('#sample-series-unit')).to_contain_text('km²')
+            visitor.get_by_label('Variable',exact=True).select_option('ndti_mediana')
+            assert visitor.get_by_role('cell',name='Sin dato válido',exact=True).count()==2
+            visitor.locator('.u-map-tools summary').click()
+            visitor.get_by_role('slider',name='Opacidad RGB',exact=True).press('Home')
+            expect(visitor.locator('.leaflet-image-layer')).to_have_css('opacity','0')
+            visitor.get_by_role('slider',name='Opacidad RGB',exact=True).press('End')
+            visitor.locator('.u-map-tools summary').click()
+        for theme in ['light','dark']:
+            if visitor.locator('html').get_attribute('data-theme')!=theme:
+                visitor.get_by_role('button',name='Activar modo claro' if theme=='light' else 'Activar modo oscuro',exact=True).click()
+            for width in [320,390,768,1366]:
+                visitor.set_viewport_size({'width':width,'height':900})
+                assert visitor.evaluate('document.documentElement.scrollWidth <= innerWidth'), (label,theme,width,'public overflow')
+                visitor.evaluate('() => document.fonts.ready.then(() => true)')
+                visitor.screenshot(path=str(artifacts/f'publico-{label}-{width}-{theme}.png'),full_page=True)
+            audit(visitor,f'publico-{label}-{theme}')
+        visitor.get_by_role('button',name='Abrir opciones de accesibilidad',exact=True).click()
+        public_panel=visitor.get_by_role('dialog',name='Opciones de accesibilidad')
+        public_panel.get_by_role('slider',name='Tamaño del texto').press('End')
+        visitor.keyboard.press('Escape')
+        visitor.set_viewport_size({'width':320,'height':900})
+        assert visitor.evaluate('document.documentElement.scrollWidth <= innerWidth'), (label,'public 200% overflow')
+        visitor.get_by_role('button',name='Abrir opciones de accesibilidad',exact=True).click()
+        public_panel.get_by_role('button',name='Restablecer ajustes de lectura').click()
+        visitor.keyboard.press('Escape')
+        visitor.set_viewport_size({'width':1366,'height':900})
+    visitor.goto(origin+'/explorar?embalse=no-publicado')
+    expect(visitor.get_by_role('heading',name='Embalse no disponible',exact=True)).to_be_visible()
+    assert visitor.locator('#sample-map').count()==0
+    assert not private_requests, private_requests
     # No real credentials or email delivery: test the deployed recovery shell with synthetic tokens.
     recovering = browser.new_page(viewport={'width': 390, 'height': 900})
     recovering.on('pageerror', lambda error: failures.append(str(error)))

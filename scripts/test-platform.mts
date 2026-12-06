@@ -5,6 +5,7 @@ import { parseObservations, parseObservationsCsv, observationsCsv, presentObserv
 import { allowed, type Principal } from '../lib/platform/access.ts';
 import { createPlatformApi, ApiError, type ApiDependencies } from '../lib/platform/api.ts';
 import { consultationSearch, monthAvailability, readConsultation } from '../lib/platform/presentation.ts';
+import { chooseReservoir, safeManifestPath } from '../lib/platform/reservoir-selection.ts';
 import { supabaseAccess } from '../lib/platform/supabase.ts';
 const fixture=JSON.parse(await readFile(new URL('../public/platform-demo/amani.json',import.meta.url),'utf8'));
 const observations=parseObservations(fixture.observations);
@@ -133,4 +134,15 @@ test('Supabase reset rejects inactive or unassigned accounts before any password
  const transport=(async(url:RequestInfo|URL,init?:RequestInit)=>{if(init?.method==='PUT')writes++;return new Response(JSON.stringify(String(url).includes('/auth/')?{id:'00000000-0000-0000-0000-000000000001'}:[{role:'consulta',active,can_export:false,reservoirs:assigned?['amani']:[]} ]));}) as typeof fetch;
  const auth=supabaseAccess({SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-server'},transport);
  await assert.rejects(()=>auth.resetPassword!('fixture.token','synthetic phrase only'));active=true;assigned=false;await assert.rejects(()=>auth.resetPassword!('fixture.token','synthetic phrase only'));assert.equal(writes,0);
+});
+test('reservoir selection uses the authorized catalog and preserves its own spatial package',()=>{
+ const catalog=[{id:'first',name:'Fixture A',region:'Test',manifest_url:'/reservoirs/first/manifest.json'},{id:'second',name:'Fixture B',region:'Test',manifest_url:'/reservoirs/second/manifest.json'}];
+ const selected=chooseReservoir(catalog,['second'],'first');assert.equal(selected.selected.id,'second');assert.equal(selected.options.length,1);assert.equal(selected.selected.manifest_url,'/reservoirs/second/manifest.json');assert.throws(()=>chooseReservoir(catalog,[]));assert.equal(chooseReservoir(catalog,['first','second'],'second').selected.id,'second');
+});
+test('spatial manifest paths cannot send session credentials to remote origins or traverse directories',()=>{
+ assert.equal(safeManifestPath('/reservoirs/second/manifest.json'),'/reservoirs/second/manifest.json');
+ for(const path of ['https://evil.invalid/manifest.json','//evil.invalid/manifest.json','/reservoirs/../private.json','/api/v1/session','/reservoirs/second/manifest.json?token=x'])assert.equal(safeManifestPath(path),null);
+});
+test('consultation links retain the selected reservoir without allowing malformed identifiers',()=>{
+ assert.match(consultationSearch('series','area_agua','2021-08-01','second'),/embalse=second/);assert.ok(!consultationSearch('series','area_agua','2021-08-01','../second').includes('embalse='));
 });

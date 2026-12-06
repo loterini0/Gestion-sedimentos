@@ -3,6 +3,8 @@ import { PUBLIC_FONT_PATHS } from './appearance.ts';
 import { allowed } from './access.ts';
 import { ApiError, createPlatformApi, type ApiDependencies } from './api.ts';
 import { safeConsultationSearch } from './presentation.ts';
+import { publicHomeHtml, publicCatalogHtml, publicSampleHtml, PUBLIC_SAMPLE_ASSETS } from './public-pages.ts';
+import { reservoirSample } from './reservoir-catalog.ts';
 // Cross-origin HTTPS services receive only this site's origin, never private paths.
 // OSM requires the genuine site Referer; same-origin suppressed it for map tiles.
 const privateHeaders={'Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
@@ -10,14 +12,19 @@ const privateHeaders={'Cache-Control':'private, no-store','Vary':'Cookie, Author
 export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Request):Promise<Response>}) {
   const api=createPlatformApi({...deps,cookiePath:'/'});
   const dates=Array.from(new Set(deps.observations.map(row=>row.fecha))).sort();
+  const ids=deps.reservoirs.map(r=>r.id);
   return async(request:Request):Promise<Response>=>{
     const url=new URL(request.url);
     if(url.pathname.startsWith('/api/v1/'))return api(request);
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});
-    if(url.pathname==='/login')return new Response(request.method==='HEAD'?null:loginHtml(deps.configured,safeConsultationSearch(url.search,dates)),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8'}});
+    if(url.pathname==='/'||url.pathname==='/explorar'){
+      const id=url.searchParams.get('embalse');
+      return new Response(request.method==='HEAD'?null:url.pathname==='/'?publicHomeHtml():id?publicSampleHtml(id):publicCatalogHtml(),{status:url.pathname==='/explorar'&&id&&!reservoirSample(id)?404:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
+    }
+    if(url.pathname==='/login')return new Response(request.method==='HEAD'?null:loginHtml(deps.configured,safeConsultationSearch(url.search,dates,ids)),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8'}});
     // Only the exact, licensed font assets needed by the public login are public.
     // Project maps, application code and data continue through the session gate.
-    if(PUBLIC_FONT_PATHS.includes(url.pathname)){
+    if([...PUBLIC_FONT_PATHS,...PUBLIC_SAMPLE_ASSETS].includes(url.pathname)){
       const response=await assets.fetch(request);
       const headers=new Headers(response.headers);
       headers.set('Cache-Control','public, max-age=604800');
@@ -26,20 +33,24 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
     }
     try {
       const user=await deps.authenticate(request);
-      if(!allowed(user,'view','amani'))throw new ApiError(403,'Sin acceso al embalse.');
+      if(!deps.reservoirs.some(r=>allowed(user,'view',r.id)))throw new ApiError(403,'Sin acceso a los embalses del proyecto.');
+      // Legacy sample files belong to Amaní; new packages use /reservoirs/:id/.
+      const canonical=new URL(decodeURIComponent(url.pathname).replaceAll('\\','/'),url.origin).pathname;
+      if(canonical.includes('%'))throw new ApiError(400,'Ruta de recurso no válida.');
+      const owner=canonical.startsWith('/j2-data/')?'amani':canonical.match(/^\/reservoirs\/([a-z0-9_-]+)\//)?.[1];
+      if(owner&&(!ids.includes(owner)||!allowed(user,'view',owner)))throw new ApiError(403,'Sin acceso al embalse.');
       if(!await deps.consume(`web:${user.id}`,120,60))return new Response('Límite de solicitudes',{status:429,headers:{...privateHeaders,'Retry-After':'60'}});
       if(/\.(?:tiff?|cog)$/i.test(decodeURIComponent(url.pathname))){
-        if(!allowed(user,'export','amani'))throw new ApiError(403,'Su cuenta no tiene permiso de descarga.');
+        if(!owner||!allowed(user,'export',owner))throw new ApiError(403,'Su cuenta no tiene permiso de descarga.');
         if(!await deps.consume(`export:${user.id}`,5,86400))return new Response('Límite de exportaciones',{status:429,headers:privateHeaders});
-        await deps.audit(user.id,'export_original','amani');
+        await deps.audit(user.id,'export_original',owner);
       }
-      if(url.pathname==='/')return new Response(null,{status:302,headers:{...privateHeaders,Location:'/plataforma'}});
       const response=await assets.fetch(request);
       const headers=new Headers(response.headers);for(const [key,value] of Object.entries(privateHeaders))headers.set(key,value);
       return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
     }catch(error){
       if(error instanceof ApiError&&error.status===403)return new Response(error.message,{status:403,headers:privateHeaders});
-      if(error instanceof ApiError&&error.status===401)return new Response(null,{status:302,headers:{...privateHeaders,Location:'/login'+(url.pathname==='/plataforma'?safeConsultationSearch(url.search,dates):'')}});
+      if(error instanceof ApiError&&error.status===401)return new Response(null,{status:302,headers:{...privateHeaders,Location:'/login'+(url.pathname==='/plataforma'?safeConsultationSearch(url.search,dates,ids):'')}});
       return new Response('Acceso temporalmente no disponible',{status:503,headers:privateHeaders});
     }
   };

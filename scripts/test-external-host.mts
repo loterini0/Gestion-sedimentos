@@ -7,6 +7,9 @@ import { readFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
 import { APPEARANCE_CSS, PUBLIC_FONT_PATHS } from '../lib/platform/appearance.ts';
 import { normalizeReadingPreferences } from '../lib/platform/accessibility.ts';
+import { PUBLIC_SAMPLE_ASSETS } from '../lib/platform/public-pages.ts';
+import { PUBLIC_RESERVOIRS, reservoirSample } from '../lib/platform/reservoir-catalog.ts';
+import { createHash } from 'node:crypto';
 const reader:Principal={id:'test-user',email:'reader@example.invalid',active:true,role:'consulta',can_export:false,reservoirs:['amani']};
 function setup(user:Principal|null=reader,configured=true,quota=true){
  let assetCalls=0;const audits:string[]=[];
@@ -85,4 +88,36 @@ test('private consultation preserves permitted filters through login without acc
  const location=response.headers.get('location')!;assert.ok(location.startsWith('/login?vista=series&variable=area_agua'));assert.ok(!location.includes('evil'));assert.ok(!location.includes('token'));
  const html=await(await app.handler(req(location))).text();assert.ok(html.includes('location.replace("/plataforma?vista=series&variable=area_agua'));
  assert.ok(!html.includes('https://evil.invalid'));for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))assert.doesNotThrow(()=>new Script(match[1]));
+});
+for(const path of ['/','/explorar'])test('anonymous public entry works without Supabase or private asset access: '+path,async()=>{
+ const app=setup(null,false,false),response=await app.handler(req(path));assert.equal(response.status,200);assert.equal(app.count(),0);assert.equal(response.headers.get('set-cookie'),null);assert.match(response.headers.get('cache-control')!,/^public/);const html=await response.text();assert.match(html,/Acceso del equipo/);assert.ok(!html.includes('service_role'));assert.ok(!html.includes('consulta@example.invalid'));for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))assert.doesNotThrow(()=>new Script(match[1]));
+ assert.equal((await app.handler(req(path,{method:'HEAD'}))).body,null);
+});
+test('public sample only serves an exact curated asset list, never a directory or scientific originals',async()=>{
+ for(const path of PUBLIC_SAMPLE_ASSETS){const app=setup(null,false,false);assert.equal((await app.handler(req(path))).status,200);assert.equal(app.count(),1);}
+ for(const path of ['/muestra/main.js','/muestra/amani-rgb.jpg/private','/muestra/amani-rgb%2Ejpg','/muestra/../j2-data/amani_web.jpg','/assets/index.js','/j2-data/manifest.json','/j2-data/original.tif']){const app=setup(null);assert.equal((await app.handler(req(path))).status,302);assert.equal(app.count(),0);}
+});
+test('public charts include only curated synthetic observations and redact all non-valid numeric values',async()=>{
+ const html=await(await setup(null).handler(req('/explorar?embalse=amani'))).text(),match=html.match(/<script type="application\/json" id="sample-data">([\s\S]*?)<\/script>/)!;
+ const sample=JSON.parse(match[1]);assert.equal(sample.rows.length,20);assert.ok(sample.rows.every((r:{tipo_dato:string})=>r.tipo_dato==='demo'));assert.ok(sample.rows.every((r:{calidad:string;valor:unknown})=>r.calidad==='valido'||r.valor===null));assert.ok(!html.includes('/api/v1/'));assert.ok(!html.includes('/j2-data/'));assert.match(html,/La imagen de referencia conserva su propia fecha/);
+});
+test('public home loads its photographic reference without shipping the map library or private application bundle',async()=>{
+ const html=await(await setup(null).handler(req('/'))).text();assert.match(html,/src="\/muestra\/amani-rgb.jpg"/);assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Explorar sin cuenta/);assert.match(html,/series sintéticas/);
+});
+test('public outline follows the curated source geometry and geographic image extent',async()=>{
+ const outline=JSON.parse(await readFile(new URL('../lib/platform/public-outline.json',import.meta.url),'utf8'));
+ const original=await readFile(new URL('../public/j2-data/amani_boundary.geojson',import.meta.url));assert.equal(outline.source_sha256,createHash('sha256').update(original).digest('hex'));assert.equal(outline.viewBox,'0 0 1100 1841');assert.ok(outline.path.startsWith('M'));assert.ok(!outline.path.includes('NaN'));
+});
+
+test('public catalog is the entry point and unknown reservoir IDs never fall back to Amaní',async()=>{
+ const app=setup(null,false),catalog=await(await app.handler(req('/explorar'))).text();assert.match(catalog,/<h1>Explorar embalses<\/h1>/);assert.match(catalog,/Buscar embalse/);assert.ok(!catalog.includes('id="sample-data"'));assert.match(catalog,/embalse=amani/);
+ const response=await app.handler(req('/explorar?embalse=unpublished'));assert.equal(response.status,404);const html=await response.text();assert.ok(!html.includes('id="sample-data"'));assert.ok(!html.includes('id="sample-map"'));assert.equal(reservoirSample('unpublished'),null);
+ const fixture={...PUBLIC_RESERVOIRS[0],id:'test_second',name:'Test-only B',image:{...PUBLIC_RESERVOIRS[0].image,url:'/fixture-second.jpg'}};assert.equal(reservoirSample('test_second',[PUBLIC_RESERVOIRS[0],fixture])?.image.url,'/fixture-second.jpg');
+});
+test('private workspace accepts any granted catalog reservoir but isolates original assets by owner',async()=>{
+ let calls=0;const user={...reader,reservoirs:['test_second']};
+ const app=createExternalHost({configured:true,authenticate:async()=>user,login:async()=>({access_token:'fixture',expires_in:60}),consume:async()=>true,audit:async()=>{},observations:[],reservoirs:[{id:'amani',name:'Amaní',region:'Caldas'},{id:'test_second',name:'Test-only B',region:'Test'}],layers:()=>null},{fetch:async()=>{calls++;return new Response('fixture');}});
+ assert.equal((await app(req('/plataforma'))).status,200);assert.equal(calls,1);
+ for(const path of ['/j2-data/amani_web.jpg','/%6A2-data/amani_web.jpg','/reservoirs/amani/image.jpg','/reservoirs/unpublished/image.jpg','/reservoirs/test_second/original.tif'])assert.equal((await app(req(path))).status,403,path);
+ assert.equal(calls,1);assert.equal((await app(req('/reservoirs/test_second/image.jpg'))).status,200);assert.equal(calls,2);
 });

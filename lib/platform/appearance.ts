@@ -17,13 +17,13 @@ export const APPEARANCE_CSS = `
 html{background:var(--p-bg);scroll-padding-top:12px}
 body{margin:0}
 *,*::before,*::after{box-sizing:border-box}
-:is(.platform,.login-page){font-family:var(--p-sans);font-weight:400}
+:is(.platform,.login-page,.public-site){font-family:var(--p-sans);font-weight:400}
 .a-theme{display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;min-height:32px;padding:5px 8px;border:1px solid var(--p-line);border-radius:4px;background:var(--p-surface);color:var(--p-secondary);font:inherit;font-size:.75rem;cursor:pointer;white-space:nowrap;box-shadow:none}
 .a-theme:hover{background:var(--p-raised)}
-:is(.login-page,.platform) :is(button,a,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--p-focus);outline-offset:3px}
+:is(.login-page,.platform,.public-site) :is(button,a,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--p-focus);outline-offset:3px}
 .a-skip{position:absolute;left:12px;top:8px;z-index:3000;padding:10px 14px;background:var(--p-accent);color:var(--p-accent-ink);border-radius:4px;transform:translateY(-200%);font-weight:600}
 .a-skip:focus{transform:none}
-@media(prefers-reduced-motion:reduce){:is(.login-page,.platform) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-@media(forced-colors:active){:is(.login-page,.platform) :is(button,input,select){border:1px solid ButtonText}:is(.login-page,.platform) :focus-visible{outline:2px solid Highlight}}
+@media(prefers-reduced-motion:reduce){:is(.login-page,.platform,.public-site) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){:is(.login-page,.platform,.public-site) :is(button,input,select){border:1px solid ButtonText}:is(.login-page,.platform,.public-site) :focus-visible{outline:2px solid Highlight}}
 ${READING_CSS}
 `;

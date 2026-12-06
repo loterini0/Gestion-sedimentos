@@ -1,10 +1,11 @@
 'use client';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import AppearanceControl from '../../components/j3/AppearanceControl';
 import AccessibilityPanel from '../../components/j3/AccessibilityPanel';
 import { IndicatorGuide } from '../../components/j3/ResultInformation';
 import { consultationSearch, monthAvailability, readConsultation, VARIABLE_HELP } from '../../lib/platform/presentation';
+import { chooseReservoir, type ReservoirOption } from '../../lib/platform/reservoir-selection';
 import { Activity, ArrowDownToLine, Database, Layers, MapPinned, Menu } from 'lucide-react';
 const MapPanel = lazy(() => import('../../components/j3/MapPanel'));
 import bundle from '../../public/platform-demo/amani.json';
@@ -36,63 +37,85 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
   function navigate(view:string){setTab(view);requestAnimationFrame(()=>heading.current?.focus());}
   const [variable,setVariable]=useState<Variable>(initial.variable);
   const [date,setDate]=useState(initial.date);
-  const [rows,setRows]=useState(demo);
+  const [rows,setRows]=useState<Observation[]>(externalHost?[]:demo);
+  const [reservoirs,setReservoirs]=useState<ReservoirOption[]>(externalHost?[]:[{...bundle.reservoir,manifest_url:'/j2-data/manifest.json'}]);
+  const [reservoirId,setReservoirId]=useState(externalHost?'':bundle.reservoir.id);
+  const [datasetBusy,setDatasetBusy]=useState(externalHost);
+  const datasetRequest=useRef<AbortController|null>(null);
   const [session,setSession]=useState<Session|null>(null);
   const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [showLogin,setShowLogin]=useState(false);
   const [shareStatus,setShareStatus]=useState('');
   const selectedRows=rows.filter(r=>r.variable===variable);
   const dates=Array.from(new Set(rows.map(r=>r.fecha))).sort();
+  const activeReservoir=reservoirs.find(r=>r.id===reservoirId);
   async function shareConsultation(){
-    const url=new URL('/plataforma'+consultationSearch(tab,variable,date),window.location.origin);
+    const url=new URL('/plataforma'+consultationSearch(tab,variable,date,reservoirId),window.location.origin);
     window.history.replaceState(null,'',url);
     try{await navigator.clipboard.writeText(url.href);setShareStatus('Enlace copiado. Solo pueden abrirlo las cuentas autorizadas.');}
     catch{setShareStatus('La consulta está guardada en la dirección de esta página. Puede copiarla desde su navegador.');}
   }
-  async function teamData(signal?:AbortSignal){
+  async function teamData(signal?:AbortSignal,preferred?:string|null){
       const response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store',signal});const body=await response.json() as {error:string;user:Session};if(!response.ok)throw Error(body.error);
       const nextSession=body.user as Session;
+      const catalogResponse=await fetch('/api/v1/embalses',{credentials:'same-origin',cache:'no-store',signal});
+      const catalog=await catalogResponse.json() as {error:string;items:ReservoirOption[]};if(!catalogResponse.ok||!Array.isArray(catalog.items))throw Error(catalog.error||'Catálogo no disponible.');
+      const choice=chooseReservoir(catalog.items,nextSession.reservoirs,preferred);
       const result=await Promise.all((Object.keys(VARIABLES) as Variable[]).map(async value=>{
-        const result=await fetch(`/api/v1/series?embalse=amani&variable=${value}`,{credentials:'same-origin',cache:'no-store',signal});
+        const result=await fetch(`/api/v1/series?embalse=${encodeURIComponent(choice.selected.id)}&variable=${value}`,{credentials:'same-origin',cache:'no-store',signal});
         const data=await result.json() as {error:string;items:Observation[]};if(!result.ok)throw Error(data.error);return data.items;
       }));
-      return {rows:parseObservations(result.flat()),session:nextSession};
+      const received=result.flat();
+      if(received.some(row=>row.embalse!==choice.selected.id))throw Error('La serie recibida no corresponde al embalse seleccionado.');
+      return {rows:received.length?parseObservations(received):[],session:nextSession,...choice};
   }
+  const applyDataset=useCallback((data:Awaited<ReturnType<typeof teamData>>,requestedDate?:string)=>{
+    const availableDates=Array.from(new Set(data.rows.map(r=>r.fecha))).sort();
+    setRows(data.rows);setSession(data.session);setReservoirs(data.options);setReservoirId(data.selected.id);setDate(requestedDate&&availableDates.includes(requestedDate)?requestedDate:availableDates.at(-1)??'');setDatasetBusy(false);setShareStatus('');
+  },[]);
   useEffect(()=>{
     if(!externalHost)return;
-    const controller=new AbortController();
-    teamData(controller.signal).then(data=>{if(!controller.signal.aborted){setRows(data.rows);setSession(data.session);}}).catch(()=>{if(!controller.signal.aborted)window.location.replace('/login');});
-    return()=>controller.abort();
-  },[externalHost]);
+    const controller=new AbortController();datasetRequest.current=controller;
+    const query=new URLSearchParams(window.location.search);
+    teamData(controller.signal,query.get('embalse')).then(data=>{if(!controller.signal.aborted)applyDataset(data,query.get('mes')??undefined);}).catch(()=>{if(!controller.signal.aborted)window.location.replace('/login');});
+    return()=>{controller.abort();datasetRequest.current?.abort();};
+  },[externalHost,applyDataset]);
+  async function changeReservoir(id:string){
+    if(!reservoirs.some(r=>r.id===id)||id===reservoirId)return;
+    datasetRequest.current?.abort();const controller=new AbortController();datasetRequest.current=controller;setDatasetBusy(true);setError('');
+    try{const data=await teamData(controller.signal,id);if(!controller.signal.aborted)applyDataset(data,date);}
+    catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'No se pudo cargar el embalse.');setDatasetBusy(false);}}
+  }
   async function login(event:React.FormEvent){
     event.preventDefault();setBusy(true);setError('');
     try{
       const response=await fetch('/api/v1/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
       const body=await response.json() as {error:string};if(!response.ok)throw Error(body.error);
-      const data=await teamData();setRows(data.rows);setSession(data.session);setPassword('');setShowLogin(false);
+      const data=await teamData();applyDataset(data,date);setPassword('');setShowLogin(false);
     }catch(e){setError(e instanceof Error?e.message:'No se pudo iniciar sesión.');}finally{setBusy(false);}
   }
-  async function logout(){try{const response=await fetch('/api/v1/logout',{method:'POST',credentials:'same-origin'});if(!response.ok)throw Error();setSession(null);setRows(demo);setPassword('');setError('');if(externalHost)window.location.replace('/login');}catch{setError('No se pudo cerrar la sesión. Inténtelo de nuevo.');}}
+  async function logout(){try{const response=await fetch('/api/v1/logout',{method:'POST',credentials:'same-origin'});if(!response.ok)throw Error();setSession(null);setRows(demo);setPassword('');setError('');if(externalHost)window.location.replace('/');}catch{setError('No se pudo cerrar la sesión. Inténtelo de nuevo.');}}
   async function download(){
-    setError('');try{const response=await fetch(`/api/v1/exportar?embalse=amani&variable=${variable}`,{credentials:'same-origin'});if(!response.ok){const body=await response.json() as {error:string;user:Session};throw Error(body.error);}const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`amani-${variable}-demo.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(e instanceof Error?e.message:'Error de descarga.');}
+    setError('');try{const response=await fetch(`/api/v1/exportar?embalse=${encodeURIComponent(reservoirId)}&variable=${variable}`,{credentials:'same-origin'});if(!response.ok){const body=await response.json() as {error:string;user:Session};throw Error(body.error);}const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`${reservoirId}-${variable}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(e instanceof Error?e.message:'Error de descarga.');}
   }
   return <div className="platform">
     <a className="p-skip" href="#contenido">Saltar al contenido</a>
     <aside className="p-sidebar" aria-label="Navegación y cuenta">
-      <div className="p-sidebar-heading"><Link href="/plataforma" className="p-brand"><Layers size={21} aria-hidden="true"/><span>Gestión de sedimentos<small>UNAL Sede Manizales</small></span></Link><AccessibilityPanel/><button type="button" className="p-account-toggle" aria-expanded={accountOpen} aria-controls="cuenta-apariencia" aria-label="Cuenta y apariencia" onClick={()=>setAccountOpen(v=>!v)}><Menu size={18} aria-hidden="true"/></button></div>
+      <div className="p-sidebar-heading"><Link href="/" className="p-brand"><Layers size={21} aria-hidden="true"/><span>Gestión de sedimentos<small>UNAL Sede Manizales</small></span></Link><AccessibilityPanel/><button type="button" className="p-account-toggle" aria-expanded={accountOpen} aria-controls="cuenta-apariencia" aria-label="Cuenta y apariencia" onClick={()=>setAccountOpen(v=>!v)}><Menu size={18} aria-hidden="true"/></button></div>
       <nav className="p-navigation" aria-label="Secciones de la plataforma"><p className="p-nav-label">CONSULTA</p>{[{id:'map',label:'Visor geográfico',icon:MapPinned},{id:'series',label:'Evolución temporal',icon:Activity},{id:'data',label:'Datos y acceso',icon:Database}].map(item=><button key={item.id} aria-pressed={tab===item.id} className={tab===item.id?'active':''} aria-controls="contenido" onClick={()=>navigate(item.id)}><item.icon size={17} aria-hidden="true"/>{item.label}</button>)}</nav>
       <div id="cuenta-apariencia" className={`p-sidebar-foot${accountOpen?' is-open':''}`}><AppearanceControl/>{session?<div className="p-user"><span>{session.email} · {session.role}</span><button type="button" onClick={logout}>Cerrar sesión</button></div>:<button type="button" className="p-team-access" onClick={()=>setShowLogin(v=>!v)}>Acceso del equipo</button>}</div>
     </aside>
     <main className="p-content" id="contenido" tabIndex={-1} aria-labelledby="page-title"><h1 id="page-title" className="p-sr-only" ref={heading} tabIndex={-1}>{tab==='map'?'Visor geográfico':tab==='series'?'Evolución temporal':'Datos y acceso'}</h1>
-    <div className="p-toolbar" role="region" aria-label="Selección de embalse y periodo"><div className="p-location"><strong>Amaní</strong><span>Caldas, Colombia</span></div><label>Embalse<select aria-label="Embalse" defaultValue="amani"><option value="amani">Amaní</option></select></label><label>Mes de la serie<select aria-label="Mes de la serie" value={date} onChange={e=>setDate(e.target.value)}>{dates.map(d=><option key={d} value={d}>{dateLabel(d)}</option>)}</select></label><span className="p-source" title="Fuente de la serie: generación sintética · demo-1.0">Fuente <code>demo-1.0</code></span></div>
+    <div className="p-toolbar" role="region" aria-label="Selección de embalse y periodo"><div className="p-location"><strong>{activeReservoir?.name??'Embalses'}</strong><span>{activeReservoir?.region??'Cargando catálogo'}</span></div><label>Embalse<select aria-label="Embalse" disabled={datasetBusy} value={reservoirId} onChange={e=>changeReservoir(e.target.value)}>{!reservoirs.length&&<option value="">Cargando embalses…</option>}{reservoirs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label><label>Mes de la serie<select aria-label="Mes de la serie" disabled={datasetBusy} value={date} onChange={e=>setDate(e.target.value)}>{dates.map(d=><option key={d} value={d}>{dateLabel(d)}</option>)}</select></label><span className="p-source" title="Fuente de la serie: generación sintética · demo-1.0">Fuente <code>demo-1.0</code></span></div>
     <div className="p-notice" role="note" aria-label="Datos de demostración" tabIndex={0}><strong>Datos de demostración.</strong><span>Valores ficticios para probar la aplicación. NDTI y B04/B03 representan indicadores relativos sin calibrar; no expresan mg/L, NTU ni cantidad de sedimentos.</span></div>
-    {tab!=='data'&&<div className="p-availability" role="region" aria-label="Disponibilidad de la serie" tabIndex={0}><span>Meses de la serie</span><div role="group" aria-label="Elegir mes de la serie">{dates.map(d=>{const a=monthAvailability(rows,d);return <button type="button" key={d} aria-pressed={date===d} aria-label={`${dateLabel(d)}: ${a.quality.replace('_',' ')}, ${a.valid} de ${a.count} variables válidas`} onClick={()=>setDate(d)}><time dateTime={d}>{dateLabel(d)}</time><span className={'p-quality p-quality-'+a.quality}>{a.quality.replace('_',' ')} · {a.valid}/{a.count} válidas</span></button>;})}</div></div>}
-    <div className="p-consultation-actions"><button type="button" onClick={shareConsultation}>Copiar enlace de consulta</button><p role="status" aria-live="polite">{shareStatus||'Los enlaces conservan sección, variable y mes. El acceso sigue siendo privado.'}</p></div>
+    {!datasetBusy&&tab!=='data'&&<div className="p-availability" role="region" aria-label="Disponibilidad de la serie" tabIndex={0}><span>Meses de la serie</span><div role="group" aria-label="Elegir mes de la serie">{dates.map(d=>{const a=monthAvailability(rows,d);return <button type="button" key={d} aria-pressed={date===d} aria-label={`${dateLabel(d)}: ${a.quality.replace('_',' ')}, ${a.valid} de ${a.count} variables válidas`} onClick={()=>setDate(d)}><time dateTime={d}>{dateLabel(d)}</time><span className={'p-quality p-quality-'+a.quality}>{a.quality.replace('_',' ')} · {a.valid}/{a.count} válidas</span></button>;})}</div></div>}
+    <div className="p-consultation-actions"><button type="button" onClick={shareConsultation}>Copiar enlace de consulta</button><p role="status" aria-live="polite">{shareStatus||'Los enlaces conservan embalse, sección, variable y mes. El acceso sigue siendo privado.'}</p></div>
     {showLogin&&<form className="p-login" onSubmit={login}><h2>Acceso del equipo</h2><p>Las cuentas deben estar autorizadas por el administrador. Sin registro abierto.</p><label>Correo<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy} className="p-primary">{busy?'Verificando…':'Iniciar sesión'}</button></form>}
     {error&&<p role="alert" className="p-error">{error}</p>}
-    {tab==='map'&&<><div className="p-telemetry" role="region" tabIndex={0} aria-label="Indicadores del mes seleccionado"><dl className="p-metrics">{(Object.keys(VARIABLES) as Variable[]).map(v=>{const row=rows.find(r=>r.fecha===date&&r.variable===v);return <div key={v}><dt title={VARIABLE_HELP[v].meaning}>{VARIABLES[v].label}</dt><dd><strong className={row?.valor==null?'p-value-missing':''}>{number(row?.valor??null)}</strong><span className="p-unit">{VARIABLES[v].unit}</span>{row?.calidad!=='valido'&&<span className={`p-quality p-quality-${row?.calidad??'no_valido'}`}>{row?.calidad?.replace('_',' ')??'sin registro'}</span>}</dd></div>;})}</dl></div><IndicatorGuide/><Suspense fallback={<div className="p-loading" role="status">Preparando el visor geográfico…</div>}><MapPanel date={date} rows={rows}/></Suspense></>}
-    {tab==='series'&&<section className="p-series-panel"><div className="p-panel-title"><div><h2>Evolución temporal</h2><p>Los registros parciales y no válidos conservan el vacío.</p></div><label>Variable<select aria-label="Variable" value={variable} onChange={e=>setVariable(e.target.value as Variable)}>{Object.entries(VARIABLES).map(([key,v])=><option value={key} key={key}>{v.label}</option>)}</select></label></div><p className="p-series-unit">{VARIABLES[variable].label} · <span className="p-unit">{VARIABLES[variable].unit}</span></p><IndicatorGuide/><div className="p-chart-wrap" tabIndex={0} role="region" aria-label="Gráfica temporal. Puede desplazarla horizontalmente."><Chart rows={selectedRows}/></div><p className="p-chart-hint">En pantallas pequeñas, desplace la gráfica horizontalmente o consulte los valores en la tabla.</p><div className="p-table-wrap" tabIndex={0} role="region" aria-label="Tabla de la serie temporal. Puede desplazarla horizontalmente."><table><caption id="series-caption" className="p-sr-only">Valores, unidades y calidad de la variable seleccionada. Los registros sin calidad válida se muestran sin valor.</caption><thead><tr><th scope="col">Mes</th><th scope="col" className="p-numeric">Valor</th><th scope="col">Unidad</th><th scope="col">Calidad</th></tr></thead><tbody>{selectedRows.map(row=><tr key={row.fecha}><td><time dateTime={row.fecha}>{dateLabel(row.fecha)}</time></td><td className="p-numeric">{number(row.valor)}</td><td className="p-unit">{row.unidad}</td><td><span className={`p-quality p-quality-${row.calidad}`}>{row.calidad.replace('_',' ')}</span></td></tr>)}</tbody></table></div><div className="p-export"><button disabled={!session?.can_export} onClick={download}><ArrowDownToLine size={15} aria-hidden="true"/> Descargar CSV autorizado</button><p>Exportación sujeta a permisos y cuota diaria.{!session?.can_export&&' La descarga requiere una cuenta con permiso de exportación.'}</p></div></section>}
-    {tab==='data'&&<section className="p-data-grid"><article><h2>Qué se está mostrando</h2><dl><dt>Imagen RGB</dt><dd>Sentinel-2 observado, <time dateTime="2021-08-06">6 de agosto de 2021</time>. Catálogo Earth Search.</dd><dt>Contorno</dt><dd>Contorno derivado de NDWI, pendiente de validación científica.</dd><dt>Indicadores y series</dt><dd><span className="p-numeric">20</span> registros sintéticos, cinco variables y cuatro meses. No corresponden al procesamiento científico definitivo.</dd><dt>Capa NDTI</dt><dd>Pendiente de recibir el ráster y su leyenda.</dd></dl></article><article><h2>Permisos del equipo</h2><dl><dt>Consulta</dt><dd>Visualización de resultados autorizados.</dd><dt>Investigador</dt><dd>Consulta y exportación si tiene permiso.</dd><dt>Administrador</dt><dd>Gestión de cuentas y publicación de datos.</dd></dl><p className="p-map-note">El acceso y la exportación requieren autorización de la administración del proyecto.</p></article></section>}
+    {datasetBusy&&<p className="p-loading" role="status">Cargando los productos del embalse…</p>}
+    {!datasetBusy&&tab==='map'&&<><div className="p-telemetry" role="region" tabIndex={0} aria-label="Indicadores del mes seleccionado"><dl className="p-metrics">{(Object.keys(VARIABLES) as Variable[]).map(v=>{const row=rows.find(r=>r.fecha===date&&r.variable===v);return <div key={v}><dt title={VARIABLE_HELP[v].meaning}>{VARIABLES[v].label}</dt><dd><strong className={row?.valor==null?'p-value-missing':''}>{number(row?.valor??null)}</strong><span className="p-unit">{VARIABLES[v].unit}</span>{row?.calidad!=='valido'&&<span className={`p-quality p-quality-${row?.calidad??'no_valido'}`}>{row?.calidad?.replace('_',' ')??'sin registro'}</span>}</dd></div>;})}</dl></div><IndicatorGuide/><Suspense fallback={<div className="p-loading" role="status">Preparando el visor geográfico…</div>}>{activeReservoir&&<MapPanel key={activeReservoir.id} date={date} rows={rows} reservoir={activeReservoir}/>}</Suspense></>}
+    {!datasetBusy&&tab==='series'&&<section className="p-series-panel"><div className="p-panel-title"><div><h2>Evolución temporal</h2><p>Los registros parciales y no válidos conservan el vacío.</p></div><label>Variable<select aria-label="Variable" value={variable} onChange={e=>setVariable(e.target.value as Variable)}>{Object.entries(VARIABLES).map(([key,v])=><option value={key} key={key}>{v.label}</option>)}</select></label></div><p className="p-series-unit">{VARIABLES[variable].label} · <span className="p-unit">{VARIABLES[variable].unit}</span></p><IndicatorGuide/><div className="p-chart-wrap" tabIndex={0} role="region" aria-label="Gráfica temporal. Puede desplazarla horizontalmente."><Chart rows={selectedRows}/></div><p className="p-chart-hint">En pantallas pequeñas, desplace la gráfica horizontalmente o consulte los valores en la tabla.</p><div className="p-table-wrap" tabIndex={0} role="region" aria-label="Tabla de la serie temporal. Puede desplazarla horizontalmente."><table><caption id="series-caption" className="p-sr-only">Valores, unidades y calidad de la variable seleccionada. Los registros sin calidad válida se muestran sin valor.</caption><thead><tr><th scope="col">Mes</th><th scope="col" className="p-numeric">Valor</th><th scope="col">Unidad</th><th scope="col">Calidad</th></tr></thead><tbody>{selectedRows.map(row=><tr key={row.fecha}><td><time dateTime={row.fecha}>{dateLabel(row.fecha)}</time></td><td className="p-numeric">{number(row.valor)}</td><td className="p-unit">{row.unidad}</td><td><span className={`p-quality p-quality-${row.calidad}`}>{row.calidad.replace('_',' ')}</span></td></tr>)}</tbody></table></div><div className="p-export"><button disabled={datasetBusy||!session?.can_export} onClick={download}><ArrowDownToLine size={15} aria-hidden="true"/> Descargar CSV autorizado</button><p>Exportación sujeta a permisos y cuota diaria.{!session?.can_export&&' La descarga requiere una cuenta con permiso de exportación.'}</p></div></section>}
+    {tab==='data'&&<section className="p-data-grid"><article><h2>Qué se está mostrando</h2><dl><dt>Imagen RGB</dt><dd>Producto del embalse {activeReservoir?.name??'seleccionado'}. Consulte la fecha de adquisición y la fuente en la ficha técnica del visor.</dd><dt>Contorno</dt><dd>Polígono del embalse seleccionado. Método y validación documentados en la ficha técnica.</dd><dt>Indicadores y series</dt><dd><span className="p-numeric">{rows.length}</span> registros, <span className="p-numeric">{new Set(rows.map(r=>r.variable)).size}</span> variables y <span className="p-numeric">{dates.length}</span> meses. El conjunto actual es de demostración. No corresponden al procesamiento científico definitivo.</dd><dt>Capa NDTI</dt><dd>Pendiente de recibir el ráster y su leyenda.</dd></dl></article><article><h2>Permisos del equipo</h2><dl><dt>Consulta</dt><dd>Visualización de resultados autorizados.</dd><dt>Investigador</dt><dd>Consulta y exportación si tiene permiso.</dd><dt>Administrador</dt><dd>Gestión de cuentas y publicación de datos.</dd></dl><p className="p-map-note">El acceso y la exportación requieren autorización de la administración del proyecto.</p></article></section>}
     <footer className="p-footer" tabIndex={0}>Universidad Nacional de Colombia · Sede Manizales | Datos reales de procesamiento: pendientes de integración</footer>
     </main>
   </div>;

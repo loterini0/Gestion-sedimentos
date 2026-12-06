@@ -37,8 +37,8 @@ export function supabaseAccess(config: PlatformConfig, transport: typeof fetch =
     },
     resetPassword:async(token,password)=>{
       const user=await authenticate(new Request('https://local/api/v1/session',{headers:{Authorization:`Bearer ${token}`}}));
-      if(!allowed(user,'view','amani'))throw new ApiError(403,'La cuenta no está autorizada por el proyecto.');
-      await call('/rest/v1/platform_audit',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({user_id:user.id,action:'password_reset_attempt',reservoir:'amani'})});
+      if(!allowed(user,'view')||!user.reservoirs.length)throw new ApiError(403,'La cuenta no está autorizada por el proyecto.');
+      await call('/rest/v1/platform_audit',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({user_id:user.id,action:'password_reset_attempt',reservoir:null})});
       await call('/auth/v1/user',{method:'PUT',body:JSON.stringify({password})},token);
     },
     login:async(email,password)=>{

@@ -15,12 +15,15 @@ export function readConsultation(search:string,dates:string[]){
   const q=new URLSearchParams(search),tab=q.get('vista'),variable=q.get('variable'),date=q.get('mes');
   return {tab:tab==='series'||tab==='data'?tab:'map',variable:variable&&isVariable(variable)?variable:'ndti_mediana' as Variable,date:date&&dates.includes(date)?date:dates.at(-1)??''};
 }
-export function consultationSearch(tab:string,variable:Variable,date:string){
-  return '?'+new URLSearchParams({vista:['map','series','data'].includes(tab)?tab:'map',variable,mes:date}).toString();
+export function consultationSearch(tab:string,variable:Variable,date:string,reservoir?:string){
+  const query=new URLSearchParams({vista:['map','series','data'].includes(tab)?tab:'map',variable,mes:date});
+  if(reservoir&&/^[a-z0-9_-]{1,64}$/.test(reservoir))query.set('embalse',reservoir);
+  return '?'+query.toString();
 }
-export function safeConsultationSearch(search:string,dates:string[]){
+export function safeConsultationSearch(search:string,dates:string[],reservoirs?:string[]){
   const q=new URLSearchParams(search);
-  if(!['vista','variable','mes'].some(k=>q.has(k)))return '';
+  if(!['vista','variable','mes','embalse'].some(k=>q.has(k)))return '';
   const view=readConsultation(search,dates);
-  return consultationSearch(view.tab,view.variable,view.date);
+  const id=q.get('embalse');
+  return consultationSearch(view.tab,view.variable,view.date,id&&reservoirs?.includes(id)?id:undefined);
 }

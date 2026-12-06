@@ -51,6 +51,13 @@ export function installReadingPanel(root:{querySelector(selector:string):unknown
   function openPanel(){prefs=restore(apply,normalize);sync();dialog!.showModal();trigger!.setAttribute('aria-expanded','true');close.focus();}
   function closePanel(){dialog!.close();}
   function afterClose(){trigger!.setAttribute('aria-expanded','false');trigger!.focus({preventScroll:true});}
+  function trapTab(event:KeyboardEvent){
+    if(event.key!=='Tab')return;
+    const controls=Array.from(dialog!.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]')).filter(el=>el.getClientRects().length>0);
+    const first=controls[0],last=controls[controls.length-1];
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+  }
   function resize(){save({...prefs,scale:Number(scale.value)},'Tamaño del texto: '+scale.value+' %.');}
   function decrease(){save({...prefs,scale:prefs.scale-10},'Tamaño del texto reducido.');}
   function increase(){save({...prefs,scale:prefs.scale+10},'Tamaño del texto aumentado.');}
@@ -64,10 +71,12 @@ export function installReadingPanel(root:{querySelector(selector:string):unknown
   function syncTheme(){theme.value=document.documentElement.dataset.theme==='dark'?'dark':'light';}
   function storage(event:StorageEvent){if(event.key==='sedimentos-reading'){prefs=restore(apply,normalize);sync();}}
   trigger.addEventListener('click',openPanel);close.addEventListener('click',closePanel);dialog.addEventListener('close',afterClose);
+  dialog.addEventListener('keydown',trapTab);
   scale.addEventListener('input',resize);less.addEventListener('click',decrease);more.addEventListener('click',increase);reset.addEventListener('click',resetPanel);theme.addEventListener('change',changeTheme);
   boxes.forEach(box=>box.addEventListener('change',changeOption));window.addEventListener('storage',storage);window.addEventListener('sedimentos-theme-change',syncTheme);sync();
   return()=>{
     trigger.removeEventListener('click',openPanel);close.removeEventListener('click',closePanel);dialog.removeEventListener('close',afterClose);
+    dialog.removeEventListener('keydown',trapTab);
     scale.removeEventListener('input',resize);less.removeEventListener('click',decrease);more.removeEventListener('click',increase);reset.removeEventListener('click',resetPanel);theme.removeEventListener('change',changeTheme);
     boxes.forEach(box=>box.removeEventListener('change',changeOption));window.removeEventListener('storage',storage);window.removeEventListener('sedimentos-theme-change',syncTheme);
   };
@@ -132,4 +141,5 @@ html{font-size:calc(100% * var(--a-scale,1));scroll-padding-bottom:76px}
 :root[data-a-large=true] .p-map-caption{flex-wrap:wrap}
 @keyframes a-panel-enter{from{transform:translateX(100%)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.a-panel[open]{animation:none}}
+@media(max-width:960px){:root[data-a-large=true] .p-navigation{flex-wrap:wrap}:root[data-a-large=true] .p-navigation>button{flex:1 1 180px;width:auto;min-height:44px}}
 `;

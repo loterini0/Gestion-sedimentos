@@ -141,7 +141,7 @@ with sync_playwright() as playwright:
     panel.get_by_label('Tema de la interfaz').select_option('dark')
     audit(page, 'panel-contraste-oscuro')
     assert page.locator('.leaflet-image-layer').evaluate('(el) => getComputedStyle(el).filter') == 'none'
-    panel.get_by_role('slider', name='Tamaño del texto').fill('200')
+    panel.get_by_role('slider', name='Tamaño del texto').press('End')
     expect(panel.get_by_role('slider')).to_have_attribute('aria-valuetext', '200 por ciento')
     expect(page.locator('html')).to_have_css('font-size', '32px')
     page.screenshot(path=str(artifacts / 'panel-200-1366.png'), full_page=True)
@@ -251,7 +251,7 @@ with sync_playwright() as playwright:
     expect(signin.locator('#network-status')).to_be_hidden()
     signin.get_by_role('button', name='Abrir opciones de accesibilidad').click()
     login_panel = signin.get_by_role('dialog', name='Opciones de accesibilidad')
-    login_panel.get_by_role('slider').fill('200')
+    login_panel.get_by_role('slider').press('End')
     signin.set_viewport_size({'width': 320, 'height': 900})
     audit(signin, 'acceso-panel-200-320')
     signin.screenshot(path=str(artifacts / 'acceso-panel-200-320.png'), full_page=True)

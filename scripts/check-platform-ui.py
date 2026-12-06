@@ -127,7 +127,8 @@ with sync_playwright() as playwright:
         page.wait_for_function("document.querySelector('.leaflet-image-layer')?.naturalWidth > 0")
         page.screenshot(path=str(artifacts / f'visor-{width}.png'), full_page=True)
     # A denied tile service must leave the local scientific layers usable.
-    # Reading preferences affect the interface, never satellite pixels or geometry.
+    # Reading preferences preserve the existing RGB rendering, including its baseline brightness.
+    image_filter = page.locator('.leaflet-image-layer').evaluate('(el) => getComputedStyle(el).filter')
     page.get_by_role('button', name='Abrir opciones de accesibilidad').click()
     panel = page.get_by_role('dialog', name='Opciones de accesibilidad')
     expect(panel).to_be_visible()
@@ -140,7 +141,7 @@ with sync_playwright() as playwright:
         panel.get_by_label(label, exact=True).check()
     panel.get_by_label('Tema de la interfaz').select_option('dark')
     audit(page, 'panel-contraste-oscuro')
-    assert page.locator('.leaflet-image-layer').evaluate('(el) => getComputedStyle(el).filter') == 'none'
+    assert page.locator('.leaflet-image-layer').evaluate('(el) => getComputedStyle(el).filter') == image_filter
     panel.get_by_role('slider', name='Tamaño del texto').press('End')
     expect(panel.get_by_role('slider')).to_have_attribute('aria-valuetext', '200 por ciento')
     expect(page.locator('html')).to_have_css('font-size', '32px')

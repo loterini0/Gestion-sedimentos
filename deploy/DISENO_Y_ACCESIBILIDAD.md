@@ -19,6 +19,8 @@ WCAG 2.2, niveles A y AA, orienta el diseño. Una batería automatizada y prueba
 
 La integración continua genera capturas de los temas y tamaños, y un informe de axe-core con violaciones detectadas y resultados que requieren revisión manual. Las solicitudes de ingreso y del proveedor de mapa se simulan dentro de las pruebas; no se usan contraseñas reales ni servidores de teselas comunitarios para las pruebas automatizadas.
 
+La primera revisión del rediseño comprobó diez vistas y estados, sin violaciones detectadas automáticamente. La herramienta no pudo resolver algunos contrastes sobre degradados, texto SVG y controles superpuestos al mapa. Las combinaciones de la paleta pasan además un cálculo de contraste independiente. Los enlaces de atribución cartográfica están subrayados para distinguirlos sin depender solo del color. Estos resultados no sustituyen la revisión con personas y tecnologías de apoyo.
+
 ## Validación que debe continuar
 
 Revisar con usuarios, lector de pantalla (NVDA/TalkBack), aumento de texto y zoom del navegador, alto contraste del sistema y un teléfono físico. Validar las leyendas, escala de colores y alternativas textuales de las futuras capas científicas. Los resultados que axe marca como incompletos requieren revisión humana.

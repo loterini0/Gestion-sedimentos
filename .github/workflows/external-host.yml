@@ -2,9 +2,9 @@ name: Alojamiento externo privado
 on:
   push:
     branches: [main, 'feat/plataforma-web-android']
-    paths: ['deploy/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/check-platform-ui.py', 'lib/platform/**', 'app/plataforma/**', 'app/j2.css', 'components/j2/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
+    paths: ['deploy/**', 'public/fonts/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/check-platform-ui.py', 'lib/platform/**', 'app/plataforma/**', 'app/j2.css', 'components/j2/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
   pull_request:
-    paths: ['deploy/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/check-platform-ui.py', 'lib/platform/**', 'app/plataforma/**', 'app/j2.css', 'components/j2/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
+    paths: ['deploy/**', 'public/fonts/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/check-platform-ui.py', 'lib/platform/**', 'app/plataforma/**', 'app/j2.css', 'components/j2/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
 permissions:
   contents: read
 jobs:

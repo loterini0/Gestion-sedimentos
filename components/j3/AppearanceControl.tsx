@@ -14,9 +14,9 @@ function subscribe(onChange:()=>void){
   return()=>{window.removeEventListener('sedimentos-theme-change',onChange);window.removeEventListener('storage',storage);};
 }
 export default function AppearanceControl() {
-  const dark=useSyncExternalStore(subscribe,()=>document.documentElement.dataset.theme!=='light',()=>true);
+  const dark=useSyncExternalStore(subscribe,()=>document.documentElement.dataset.theme==='dark',()=>false);
   useEffect(()=>{
-    let mode='dark';
+    let mode='light';
     try { const saved=localStorage.getItem('sedimentos-theme');if(saved==='light'||saved==='dark')mode=saved; } catch {}
     document.documentElement.dataset.theme=mode;
     window.dispatchEvent(new Event('sedimentos-theme-change'));

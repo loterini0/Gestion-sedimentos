@@ -61,12 +61,21 @@ with sync_playwright() as playwright:
     page.route('https://tile.openstreetmap.org/**', serve_tile)
     page.goto(origin + '/plataforma')
     expect(page.get_by_text('consulta@example.invalid · consulta')).to_be_visible()
-    expect(page.get_by_role('heading', name='Una vista del embalse', exact=True)).to_be_visible()
+    expect(page.get_by_role('heading', name='Visor geográfico', exact=True, level=1)).to_be_visible()
     expect(page.get_by_role('checkbox', name='Imagen RGB', exact=True)).to_be_checked()
     expect(page.locator('.leaflet-tile-loaded').first).to_be_visible()
     assert tile_referrers and all(value == origin + '/' for value in tile_referrers), tile_referrers
     expect(page.get_by_role('link', name='OpenStreetMap contributors')).to_be_visible()
     assert not re.search(r'\bJ[23]\b', page.locator('body').inner_text())
+    page.evaluate('() => document.fonts.ready.then(() => true)')
+    assert page.locator('html').get_attribute('data-theme') == 'light'
+    assert 'IBM Plex Mono' in page.locator('.p-metrics strong').first.evaluate('(el) => getComputedStyle(el).fontFamily')
+    assert 'IBM Plex Sans' in page.locator('.p-brand').evaluate('(el) => getComputedStyle(el).fontFamily')
+    assert page.locator('.p-metrics > div').count() == 5
+    assert 'Demo' not in page.locator('.p-metrics').inner_text()
+    assert page.locator('.p-sidebar').evaluate('(el) => getComputedStyle(el).position') == 'fixed'
+    assert page.locator('.j2-map-frame').bounding_box()['height'] >= 900 * .65 - 1
+    assert page.get_by_role('group', name='Capas y encuadre del mapa').is_visible()
     page.keyboard.press('Tab')
     expect(page.get_by_role('link', name='Saltar al contenido')).to_be_focused()
     page.keyboard.press('Enter')
@@ -84,9 +93,9 @@ with sync_playwright() as playwright:
 
     for width in [320, 390, 768, 1366]:
         page.set_viewport_size({'width': width, 'height': 900})
-        for label, heading in [('Visor geográfico', 'Una vista del embalse'), ('Evolución temporal', 'Evolución de las variables'), ('Datos y acceso', 'Procedencia y acceso')]:
+        for label, heading in [('Visor geográfico', 'Visor geográfico'), ('Evolución temporal', 'Evolución temporal'), ('Datos y acceso', 'Datos y acceso')]:
             page.get_by_role('navigation').get_by_role('button', name=label, exact=True).click()
-            expect(page.get_by_role('heading', name=heading, exact=True)).to_be_focused()
+            expect(page.get_by_role('heading', name=heading, exact=True, level=1)).to_be_focused()
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), (width, label, 'page overflow')
             assert not re.search(r'\bJ[23]\b', page.get_by_role('main').inner_text())
         page.get_by_role('navigation').get_by_role('button', name='Evolución temporal', exact=True).click()
@@ -95,7 +104,10 @@ with sync_playwright() as playwright:
         assert float(page.locator('.p-chart text').first.evaluate('(el) => getComputedStyle(el).fontSize').replace('px', '')) >= 14
         expect(page.get_by_role('button', name='Descargar CSV autorizado')).to_be_disabled()
         assert page.get_by_role('cell', name='Sin dato válido', exact=True).count() > 0
+        assert 'Demo' not in page.get_by_role('table').inner_text()
         page.screenshot(path=str(artifacts / f'series-{width}.png'), full_page=True)
+        page.get_by_role('navigation').get_by_role('button', name='Visor geográfico', exact=True).click()
+        page.screenshot(path=str(artifacts / f'visor-{width}.png'), full_page=True)
     # A denied tile service must leave the local scientific layers usable.
     fallback = browser.new_page(viewport={'width': 390, 'height': 900})
     fallback.on('pageerror', lambda error: failures.append(str(error)))
@@ -112,6 +124,16 @@ with sync_playwright() as playwright:
     image = fallback.locator('.leaflet-image-layer')
     expect(image).to_be_visible()
     assert image.evaluate('(image) => image.complete && image.naturalWidth > 0')
+    expect(fallback.locator('.leaflet-overlay-pane path').first).to_be_visible()
+    fallback.locator('.j2-map-canvas').click(position={'x': 80, 'y': 230})
+    expect(fallback.locator('.j2-map-coordinates')).to_contain_text('WGS 84')
+    assert 'IBM Plex Mono' in fallback.locator('.j2-map-coordinates').evaluate('(el) => getComputedStyle(el).fontFamily')
+    fallback.get_by_role('slider', name='Opacidad RGB', exact=True).press('ArrowLeft')
+    expect(fallback.get_by_role('slider', name='Opacidad RGB', exact=True)).to_have_attribute('aria-valuetext', '80 por ciento')
+    expect(image).to_have_css('opacity', '0.8')
+    fallback.get_by_role('checkbox', name='Contorno de agua', exact=True).uncheck()
+    expect(fallback.locator('.leaflet-overlay-pane path')).to_have_count(0)
+    fallback.get_by_role('checkbox', name='Contorno de agua', exact=True).check()
     expect(fallback.locator('.leaflet-overlay-pane path').first).to_be_visible()
     fallback.get_by_role('button', name='Acercar mapa').click()
     fallback.get_by_role('button', name='Centrar', exact=True).click()
@@ -141,7 +163,7 @@ with sync_playwright() as playwright:
             route.fulfill(status=403, json={'error': 'La cuenta no está autorizada por el proyecto.'})
     signin.route(origin + '/api/v1/login', signin_api)
     signin.goto(origin + '/login')
-    expect(signin.locator('html')).to_have_attribute('data-theme', 'dark')
+    expect(signin.locator('html')).to_have_attribute('data-theme', 'light')
     signin.keyboard.press('Tab')
     expect(signin.get_by_role('link', name='Saltar al inicio de sesión')).to_be_focused()
     signin.keyboard.press('Enter')
@@ -154,6 +176,7 @@ with sync_playwright() as playwright:
             assert signin.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), (width, theme, 'login overflow')
             for control in signin.locator('input,button,summary').all():
                 assert control.bounding_box()['height'] >= 44, (theme, width, control.get_attribute('id'))
+            signin.evaluate('() => document.fonts.ready.then(() => true)')
             signin.screenshot(path=str(artifacts / f'acceso-{width}-{theme}.png'), full_page=True)
         audit(signin, f'acceso-{theme}')
     signin.reload()
@@ -187,7 +210,7 @@ with sync_playwright() as playwright:
     mode['response'] = 'success'
     signin.get_by_role('button', name='Iniciar sesión', exact=True).click()
     expect(signin).to_have_url(origin + '/plataforma')
-    expect(signin.get_by_role('heading', name='Una vista del embalse', exact=True)).to_be_visible()
+    expect(signin.get_by_role('heading', name='Visor geográfico', exact=True, level=1)).to_be_visible()
     expect(signin.locator('html')).to_have_attribute('data-theme', 'light')
     unconfigured = browser.new_page()
     unconfigured.route(origin + '/login', lambda route: route.fulfill(content_type='text/html', body=login_html(False)))

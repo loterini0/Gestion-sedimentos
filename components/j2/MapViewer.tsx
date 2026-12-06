@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Map as LeafletMap, GeoJSON as GeoJsonLayer, ImageOverlay, TileLayer } from 'leaflet';
 import { monthLabel, type J2Dataset } from '../../lib/j2-data';
 import 'leaflet/dist/leaflet.css';
@@ -12,9 +12,10 @@ interface MapViewerProps {
   showBasemap: boolean;
   showBoundary: boolean;
   opacity: number;
+  controls?: ReactNode;
 }
 
-export default function MapViewer({ dataset, boundary, showImage, showBoundary, showBasemap, opacity }: MapViewerProps) {
+export default function MapViewer({ dataset, boundary, showImage, showBoundary, showBasemap, opacity, controls }: MapViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const basemapRef = useRef<TileLayer | null>(null);
@@ -116,8 +117,9 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
       <div className="j2-map-buttons">
         <button aria-label="Acercar mapa" onClick={() => mapRef.current?.zoomIn()}>+</button>
         <button aria-label="Alejar mapa" onClick={() => mapRef.current?.zoomOut()}>−</button>
-        <button className="j2-map-fit" onClick={fitReservoir}>Centrar</button>
+        {!controls && <button className="j2-map-fit" onClick={fitReservoir}>Centrar</button>}
       </div>
+      {controls && <div className="p-map-tools" role="group" aria-label="Capas y encuadre del mapa">{controls}<button type="button" className="j2-map-fit" onClick={fitReservoir}>Centrar</button></div>}
       {failure && <p className="j2-map-failure" role="alert">{failure}</p>}
       <div className="j2-map-coordinates" role="status">{coordinates}</div>
     </div>

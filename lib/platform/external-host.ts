@@ -1,4 +1,5 @@
 import { loginHtml } from './login-page.ts';
+import { PUBLIC_FONT_PATHS } from './appearance.ts';
 import { allowed } from './access.ts';
 import { ApiError, createPlatformApi, type ApiDependencies } from './api.ts';
 // Cross-origin HTTPS services receive only this site's origin, never private paths.
@@ -12,6 +13,15 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
     if(url.pathname.startsWith('/api/v1/'))return api(request);
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});
     if(url.pathname==='/login')return new Response(request.method==='HEAD'?null:loginHtml(deps.configured),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8'}});
+    // Only the exact, licensed font assets needed by the public login are public.
+    // Project maps, application code and data continue through the session gate.
+    if(PUBLIC_FONT_PATHS.includes(url.pathname)){
+      const response=await assets.fetch(request);
+      const headers=new Headers(response.headers);
+      headers.set('Cache-Control','public, max-age=604800');
+      headers.set('X-Content-Type-Options','nosniff');
+      return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+    }
     try {
       const user=await deps.authenticate(request);
       if(!allowed(user,'view','amani'))throw new ApiError(403,'Sin acceso al embalse.');

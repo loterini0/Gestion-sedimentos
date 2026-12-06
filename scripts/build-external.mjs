@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir,copyFile,access,readFile,writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { APPEARANCE_CSS, APPEARANCE_SCRIPT } from '../lib/platform/appearance.ts';
+import { APPEARANCE_CSS, APPEARANCE_SCRIPT, PUBLIC_FONT_PATHS } from '../lib/platform/appearance.ts';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const build=spawnSync(process.execPath,[fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url)),'build','--config','deploy/cloudflare/vite.config.ts'],{cwd:root,stdio:'inherit'});
 if(build.error)throw build.error;if(build.status!==0)process.exit(build.status??1);
@@ -10,6 +10,9 @@ await mkdir(destination,{recursive:true});
 // Curated demo visualizations; do not copy scientific originals from public/.
 for(const name of ['manifest.json','amani_web.jpg','amani_boundary.geojson','serie_demostracion.csv'])
   await copyFile(new URL('../public/j2-data/'+name,import.meta.url),new URL(name,destination));
+await mkdir(new URL('../deploy/cloudflare/dist/fonts/',import.meta.url),{recursive:true});
+for(const path of PUBLIC_FONT_PATHS)
+  await copyFile(new URL('../public'+path,import.meta.url),new URL('../deploy/cloudflare/dist'+path,import.meta.url));
 await access(new URL('../deploy/cloudflare/dist/index.html',import.meta.url));
 const index=new URL('../deploy/cloudflare/dist/index.html',import.meta.url);
 const html=await readFile(index,'utf8');

@@ -1,30 +1,30 @@
-# Diseño y accesibilidad del portal
+# Interfaz cartográfica e institucional
 
-La identidad usa azul oscuro, verde agua, tipografía del sistema y espacios amplios. No descarga fuentes ni imágenes externas para el inicio de sesión. La ilustración del acceso es decorativa y se identifica como un esquema, sin presentarla como un resultado científico. La web abre en modo oscuro y permite elegir modo claro. Solo se guarda esta preferencia en el dispositivo; las credenciales no se guardan en localStorage.
+La plataforma adopta una interfaz de trabajo compacta para consultar Amaní. No se cambian las observaciones, unidades, filtros de calidad, exportación CSV ni procesamiento espacial.
 
-## Referencia y comprobaciones
+## Sistema visual
 
-WCAG 2.2, niveles A y AA, orienta el diseño. Una batería automatizada y pruebas de teclado ayudan a detectar problemas; no constituyen una certificación completa.
+- Modo claro por defecto: fondo #FAFAFA, superficie #FFFFFF, bordes #E2E8F0, texto #0F172A y secundario #475569. Acciones primarias #1B4332 y controles secundarios #334155.
+- Modo oscuro separado, con contraste calculado. Se respeta la preferencia guardada por el usuario; no se borran sus preferencias para imponer un tema.
+- Sin degradados, sombras difuminadas ni contenedores con radios mayores de 4 px en el portal. Los puntos de calidad son círculos de 5 px, acompañados de texto.
+- IBM Plex Sans para interfaz; IBM Plex Mono y cifras tabulares para valores, unidades, fechas, versiones, coordenadas y calidad. Fuentes originales de IBM con licencia SIL OFL 1.1 en public/fonts; no se consultan servidores tipográficos externos.
 
-| Aspecto | Implementación y comprobación |
-| --- | --- |
-| Contraste | Paletas independientes para claro y oscuro; contraste de texto comprobado con axe-core. El contenido cartográfico conserva sus colores. |
-| Teclado y foco | Salto al contenido, botones nativos, foco visible, foco del título al navegar y foco del error al fallar el ingreso. Leaflet permite desplazar el mapa con flechas; botones de zoom y centrado tienen nombres accesibles. |
-| Formularios | Etiquetas visibles, autocomplete, pegado permitido, mostrar/ocultar contraseña, indicación de campo inválido y mensajes de estado. Sin pruebas cognitivas ni bloqueo del gestor de contraseñas. |
-| Reflujo y táctil | Pantallas de 320, 390, 768 y 1366 píxeles; controles de ingreso de al menos 44 píxeles. Tabla y gráfica conservan un desplazamiento propio. |
-| Movimiento y alto contraste | Respeto de prefers-reduced-motion y reglas para forced-colors. No hay animaciones necesarias para operar. |
-| Gráficas y calidad | Tabla equivalente a la serie; calidad y vacíos expresados con texto. Datos sintéticos rotulados; sin asignar unidades de concentración a indicadores sin calibrar. |
-| Estado del acceso | Carga anunciada, error de autorización, error de red y espera limitada a 20 segundos con posibilidad de volver a intentar. |
-| Privacidad | Se mantienen las sesiones y permisos del servidor, las exportaciones autorizadas, el cifrado de secretos y keep_vars en los despliegues. |
+## Distribución
 
-La integración continua genera capturas de los temas y tamaños, y un informe de axe-core con violaciones detectadas y resultados que requieren revisión manual. Las solicitudes de ingreso y del proveedor de mapa se simulan dentro de las pruebas; no se usan contraseñas reales ni servidores de teselas comunitarios para las pruebas automatizadas.
+La barra lateral fija reúne identidad, navegación y cuenta; en pantallas pequeñas pasa a una cabecera compacta con acceso desplegable a cuenta y apariencia. La barra de herramientas reúne localización, embalse, mes y fuente. Una cinta técnica de una línea identifica la demostración y permite desplazamiento horizontal con teclado en pantallas estrechas.
 
-La primera revisión del rediseño comprobó diez vistas y estados, sin violaciones detectadas automáticamente. La herramienta no pudo resolver algunos contrastes sobre degradados, texto SVG y controles superpuestos al mapa. Las combinaciones de la paleta pasan además un cálculo de contraste independiente. Los enlaces de atribución cartográfica están subrayados para distinguirlos sin depender solo del color. Estos resultados no sustituyen la revisión con personas y tecnologías de apoyo.
+Los cinco KPI forman una sola franja dividida por líneas verticales. El visor ocupa al menos el 65 % de la altura del viewport. Capas, opacidad y centrado están en un panel de borde nítido sobre el mapa. Zoom y coordenadas mantienen los mismos manejadores de Leaflet; los controles de presentación se reubican sin modificar cálculos ni geometrías.
 
-## Validación que debe continuar
+La gráfica conserva los vacíos sin interpolar registros parciales o no válidos. La tabla tiene cuatro columnas (mes, valor, unidad y calidad), números a la derecha y calidad con punto y texto. Se retira el tipo repetido por fila, ya identificado por el aviso de demostración. La estructura del CSV sigue intacta.
 
-Revisar con usuarios, lector de pantalla (NVDA/TalkBack), aumento de texto y zoom del navegador, alto contraste del sistema y un teléfono físico. Validar las leyendas, escala de colores y alternativas textuales de las futuras capas científicas. Los resultados que axe marca como incompletos requieren revisión humana.
+Datos y acceso usa dos columnas editoriales con divisores; el pie institucional se mantiene en una línea desplazable cuando es necesario. El inicio de sesión adopta la misma tipografía, paleta y bordes, conservando verificación, mensajes, mostrar contraseña y límite de espera.
 
-La recuperación automática de contraseñas y la administración de usuarios desde la interfaz siguen fuera de este cambio; la ayuda del acceso remite a la administración del proyecto. Flutter conserva por ahora su diseño anterior y requiere una revisión de accesibilidad propia; este cambio cubre el portal web adaptable.
+## Accesibilidad y privacidad
 
-Referencia: https://www.w3.org/WAI/WCAG22/quickref/
+WCAG 2.2 A/AA orienta las pruebas de contraste, teclado, etiquetas, foco, reflujo y mensajes. CI utiliza axe-core y capturas a 320, 390, 768 y 1366 px. Revisa ambos temas, carga de fuentes, jerarquía, altura del mapa, controles, vacíos de calidad y permisos. Las credenciales y solicitudes cartográficas se simulan en las pruebas de navegador.
+
+Las fuentes y su licencia son los únicos recursos adicionales permitidos antes de iniciar sesión, mediante una lista exacta de cuatro rutas. Mapas, datos, código del portal, originales y exportaciones siguen sujetos al control de acceso del servidor. No se modifica la configuración de secretos ni keep_vars.
+
+Las pruebas automáticas no certifican cumplimiento completo. Continúa la revisión con NVDA/TalkBack, alto contraste del sistema, zoom y usuarios en dispositivos físicos, además de las leyendas de futuras capas científicas. Flutter conserva su diseño anterior y requiere su propia adaptación.
+
+Referencias: https://www.w3.org/WAI/WCAG22/quickref/ y https://github.com/IBM/plex

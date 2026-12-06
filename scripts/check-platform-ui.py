@@ -400,6 +400,8 @@ with sync_playwright() as playwright:
         if label=='inicio':
             expect(visitor.get_by_role('heading',name='Gestión de sedimentos en embalses.')).to_be_visible()
             assert visitor.locator('script[src*="leaflet"]').count()==0
+            assert visitor.locator('.u-photo>img').evaluate('(el)=>getComputedStyle(el).objectFit')=='contain'
+            expect(visitor.locator('.u-photo-contour')).to_have_attribute('preserveAspectRatio','xMidYMid meet')
         elif label=='catalogo':
             expect(visitor.get_by_role('heading',name='Explorar embalses',exact=True)).to_be_visible()
             visitor.get_by_label('Buscar embalse').fill('Amani')
@@ -411,6 +413,8 @@ with sync_playwright() as playwright:
         else:
             expect(visitor.get_by_role('heading',name='Amaní',exact=True)).to_be_visible()
             expect(visitor.locator('.leaflet-image-layer')).to_be_visible()
+            expect(visitor.locator('.leaflet-tile-loaded').first).to_be_visible()
+            expect(visitor.get_by_role('link',name='OpenStreetMap contributors')).to_be_visible()
             expect(visitor.locator('.leaflet-overlay-pane path').first).to_be_visible()
             assert visitor.locator('#sample-metrics>div').count()==5
             visitor.get_by_label('Mes de la serie',exact=True).select_option('2021-09-01')
@@ -421,6 +425,12 @@ with sync_playwright() as playwright:
             visitor.get_by_label('Variable',exact=True).select_option('ndti_mediana')
             assert visitor.get_by_role('cell',name='Sin dato válido',exact=True).count()==2
             visitor.locator('.u-map-tools summary').click()
+            expect(visitor.get_by_role('checkbox',name='Mapa base · OpenStreetMap',exact=True)).to_be_checked()
+            visitor.get_by_role('checkbox',name='Mapa base · OpenStreetMap',exact=True).uncheck()
+            expect(visitor.locator('.leaflet-tile-pane img')).to_have_count(0)
+            expect(visitor.locator('.leaflet-image-layer')).to_be_visible()
+            visitor.get_by_role('checkbox',name='Mapa base · OpenStreetMap',exact=True).check()
+            expect(visitor.locator('.leaflet-tile-loaded').first).to_be_visible()
             visitor.get_by_role('slider',name='Opacidad RGB',exact=True).press('Home')
             expect(visitor.locator('.leaflet-image-layer')).to_have_css('opacity','0')
             visitor.get_by_role('slider',name='Opacidad RGB',exact=True).press('End')
@@ -444,6 +454,13 @@ with sync_playwright() as playwright:
         public_panel.get_by_role('button',name='Restablecer ajustes de lectura').click()
         visitor.keyboard.press('Escape')
         visitor.set_viewport_size({'width':1366,'height':900})
+    visitor.route('https://tile.openstreetmap.org/**',lambda route:route.fulfill(status=403,body='Synthetic denied tile'))
+    visitor.goto(origin+'/explorar?embalse=amani')
+    expect(visitor.locator('#sample-map-status')).to_contain_text('Mapa base no disponible')
+    expect(visitor.locator('.leaflet-tile-pane img')).to_have_count(0)
+    expect(visitor.locator('.leaflet-image-layer')).to_be_visible()
+    visitor.locator('.u-map-tools summary').click()
+    expect(visitor.get_by_role('checkbox',name='Mapa base · OpenStreetMap',exact=True)).to_be_disabled()
     visitor.goto(origin+'/explorar?embalse=no-publicado')
     expect(visitor.get_by_role('heading',name='Embalse no disponible',exact=True)).to_be_visible()
     assert visitor.locator('#sample-map').count()==0

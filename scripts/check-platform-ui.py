@@ -68,6 +68,10 @@ with sync_playwright() as playwright:
     expect(page.get_by_role('link', name='OpenStreetMap contributors')).to_be_visible()
     assert not re.search(r'\bJ[23]\b', page.locator('body').inner_text())
     page.evaluate('() => document.fonts.ready.then(() => true)')
+    fonts = page.evaluate("() => Array.from(document.fonts).map(f => ({family:f.family,weight:f.weight,status:f.status}))")
+    (artifacts / 'fuentes-cargadas.json').write_text(json.dumps(fonts, indent=2))
+    for family, weight in [('IBM Plex Sans', '400'), ('IBM Plex Sans', '600'), ('IBM Plex Mono', '400')]:
+        assert any(family in f['family'] and f['weight'] == weight and f['status'] == 'loaded' for f in fonts), (family, weight, fonts)
     assert page.locator('html').get_attribute('data-theme') == 'light'
     assert 'IBM Plex Mono' in page.locator('.p-metrics strong').first.evaluate('(el) => getComputedStyle(el).fontFamily')
     assert 'IBM Plex Sans' in page.locator('.p-brand').evaluate('(el) => getComputedStyle(el).fontFamily')
@@ -87,8 +91,16 @@ with sync_playwright() as playwright:
             page.get_by_role('button', name='Activar modo claro' if mode == 'light' else 'Activar modo oscuro', exact=True).click()
         for label in ['Visor geográfico', 'Evolución temporal', 'Datos y acceso']:
             page.get_by_role('navigation').get_by_role('button', name=label, exact=True).click()
+            if label == 'Visor geográfico':
+                expect(page.get_by_role('group', name='Capas y encuadre del mapa')).to_be_visible()
+                expect(page.locator('.leaflet-image-layer')).to_be_visible()
+                page.wait_for_function("document.querySelector('.leaflet-image-layer')?.naturalWidth > 0")
             audit(page, f'portal-{label}-{mode}')
+            if label == 'Datos y acceso':
+                page.screenshot(path=str(artifacts / f'datos-1366-{mode}.png'), full_page=True)
         page.get_by_role('navigation').get_by_role('button', name='Visor geográfico', exact=True).click()
+        expect(page.get_by_role('group', name='Capas y encuadre del mapa')).to_be_visible()
+        page.wait_for_function("document.querySelector('.leaflet-image-layer')?.naturalWidth > 0")
         page.screenshot(path=str(artifacts / f'visor-1366-{mode}.png'), full_page=True)
 
     for width in [320, 390, 768, 1366]:
@@ -107,6 +119,8 @@ with sync_playwright() as playwright:
         assert 'Demo' not in page.get_by_role('table').inner_text()
         page.screenshot(path=str(artifacts / f'series-{width}.png'), full_page=True)
         page.get_by_role('navigation').get_by_role('button', name='Visor geográfico', exact=True).click()
+        expect(page.get_by_role('group', name='Capas y encuadre del mapa')).to_be_visible()
+        page.wait_for_function("document.querySelector('.leaflet-image-layer')?.naturalWidth > 0")
         page.screenshot(path=str(artifacts / f'visor-{width}.png'), full_page=True)
     # A denied tile service must leave the local scientific layers usable.
     fallback = browser.new_page(viewport={'width': 390, 'height': 900})

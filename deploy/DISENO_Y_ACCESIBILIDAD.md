@@ -28,3 +28,13 @@ Las fuentes y su licencia son los únicos recursos adicionales permitidos antes 
 Las pruebas automáticas no certifican cumplimiento completo. Continúa la revisión con NVDA/TalkBack, alto contraste del sistema, zoom y usuarios en dispositivos físicos, además de las leyendas de futuras capas científicas. Flutter conserva su diseño anterior y requiere su propia adaptación.
 
 Referencias: https://www.w3.org/WAI/WCAG22/quickref/ y https://github.com/IBM/plex
+
+## Panel de lectura e inicio de sesión
+
+El botón «Accesibilidad» abre un panel lateral modal nativo. Incluye tamaño de texto de 100 % a 200 % en pasos de 10, tema claro/oscuro, mayor contraste de la interfaz, espaciado cómodo, subrayado de enlaces y reducción de movimiento. Las preferencias se conservan localmente en este navegador; no se guardan identidad, contraseñas ni observaciones. Restablecer devuelve los ajustes de lectura a sus valores iniciales y conserva el tema.
+
+El panel admite Tab, Mayús + Tab y Esc; al cerrarse devuelve el foco al botón que lo abrió. La reducción de movimiento del sistema se respeta también sin activar el control. El contraste actúa sobre los controles y textos: nunca invierte ni recolorea la imagen satelital o las capas científicas. No sustituye las etiquetas, contraste, semántica, teclado y reflujo de la interfaz base.
+
+El acceso utiliza una composición editorial con localización de Amaní y tres descripciones funcionales acompañadas de iconos. No muestra imágenes, geometrías o resultados privados antes de autenticar. En móvil se simplifica para priorizar el formulario. Incluye mostrar/ocultar contraseña, aviso de Bloq Mayús, aviso de desconexión, ayuda desplegable y mensajes de validación y espera. No se agrega registro abierto ni se simula recuperación de contraseña por correo: la ayuda remite a la administración del proyecto.
+
+Las pruebas de navegador revisan persistencia del panel entre acceso y visor, aislamiento del foco, cierre con Esc, tamaño al 200 %, ambos temas, reflujo a 320 px, desconexión y errores de acceso. Se conservan capturas y resultados de axe como evidencia. La comprobación con lector de pantalla y dispositivos físicos sigue pendiente.

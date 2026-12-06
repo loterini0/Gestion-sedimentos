@@ -6,6 +6,7 @@ import type { Principal } from '../lib/platform/access.ts';
 import { readFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
 import { APPEARANCE_CSS, PUBLIC_FONT_PATHS } from '../lib/platform/appearance.ts';
+import { normalizeReadingPreferences } from '../lib/platform/accessibility.ts';
 const reader:Principal={id:'test-user',email:'reader@example.invalid',active:true,role:'consulta',can_export:false,reservoirs:['amani']};
 function setup(user:Principal|null=reader,configured=true,quota=true){
  let assetCalls=0;const audits:string[]=[];
@@ -66,4 +67,14 @@ test('both palettes meet text contrast 4.5:1 and control/focus contrast 3:1',()=
 test('public font assets are an exact allowlist; similarly named project files stay private',async()=>{
  for(const path of PUBLIC_FONT_PATHS){const app=setup(null);const response=await app.handler(req(path));assert.equal(response.status,200);assert.equal(app.count(),1);assert.equal(response.headers.get('cache-control'),'public, max-age=604800');}
  for(const path of ['/fonts/amani_boundary.geojson','/fonts/main.js','/fonts/IBMPlexSans-Regular%2Ewoff2']){const app=setup(null);const response=await app.handler(req(path));assert.equal(response.status,302);assert.equal(app.count(),0);}
+});
+test('reading preferences use safe defaults for missing or invalid saved values',()=>{
+ const defaults={scale:100,contrast:false,spacing:false,links:false,motion:false};
+ for(const value of [null,undefined,[],false,'bad',42,{scale:'200',contrast:'true'}])assert.deepEqual(normalizeReadingPreferences(value),defaults);
+});
+test('reading zoom is bounded and rounded without allowing non-finite CSS values',()=>{
+ for(const [input,expected] of [[80,100],[999,200],[146,150],[NaN,100],[Infinity,100]])assert.equal(normalizeReadingPreferences({scale:input}).scale,expected);
+});
+test('reading preference storage excludes arbitrary fields and preserves explicit choices',()=>{
+ assert.deepEqual(normalizeReadingPreferences({scale:150,contrast:true,spacing:true,links:false,motion:true,email:'do-not-store',password:'do-not-store'}),{scale:150,contrast:true,spacing:true,links:false,motion:true});
 });

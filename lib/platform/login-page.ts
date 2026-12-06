@@ -1,56 +1,87 @@
 import { APPEARANCE_CSS, APPEARANCE_SCRIPT } from './appearance.ts';
+import { READING_PANEL_HTML, READING_PANEL_SCRIPT } from './accessibility.ts';
 
 const layers=`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>`;
 const loginCss=`
-.login-page{min-height:100svh;display:flex;flex-direction:column;background:var(--p-bg);color:var(--p-ink);font:400 14px/1.6 var(--p-sans);padding:0 24px}
-.l-header{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;max-width:1160px;min-height:74px;margin:0 auto;border-bottom:1px solid var(--p-line)}
-.l-brand{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;line-height:1.4}
+.login-page{min-height:100svh;display:flex;flex-direction:column;background:var(--p-bg);color:var(--p-ink);font:400 .875rem/1.6 var(--p-sans);padding:0 24px 60px}
+.l-header{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;max-width:1160px;min-height:78px;margin:0 auto;border-bottom:1px solid var(--p-line)}
+.l-brand{display:flex;align-items:center;gap:10px;font-size:.875rem;font-weight:600;line-height:1.4}
 .l-logo{display:flex;color:var(--p-accent);flex-shrink:0}
-.l-brand small{display:block;color:var(--p-muted);font-size:11px;font-weight:400;margin-top:3px}
-.l-layout{width:100%;max-width:420px;margin:auto;flex-grow:1;display:flex;align-items:center;padding:40px 0}
-.l-card{width:100%;padding:24px;border:1px solid var(--p-line);border-radius:4px;background:var(--p-surface);box-shadow:none}
-.l-card h1{font-size:20px;font-weight:600;line-height:1.4;margin:0 0 8px}
-.l-description{font-size:13px;color:var(--p-muted);margin:0 0 22px}
-.login-page label{display:block;margin:16px 0 6px;font-size:12px;font-weight:600}
-.login-page input{display:block;width:100%;min-width:0;min-height:44px;border:1px solid var(--p-control);border-radius:4px;background:var(--p-surface);color:var(--p-ink);font:400 16px var(--p-sans);padding:9px 10px}
+.l-brand small{display:block;color:var(--p-muted);font-size:.75rem;font-weight:400;margin-top:3px}
+.l-layout{width:100%;max-width:1040px;margin:auto;flex-grow:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(340px,.9fr);align-items:center;gap:clamp(32px,6vw,84px);padding:40px 0}
+.l-project{min-width:0}
+.l-project h1{max-width:520px;font-size:1.875rem;font-weight:600;line-height:1.25;margin:0 0 16px;letter-spacing:-.4px}
+.l-location{display:flex;align-items:center;gap:8px;color:var(--p-accent);font-size:.8125rem;font-weight:600;margin:0 0 18px}
+.l-project-lead{max-width:490px;color:var(--p-muted);font-size:.9375rem;line-height:1.8;margin:0 0 24px}
+.l-feature-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--p-line)}
+.l-feature-list li{display:flex;align-items:flex-start;gap:14px;padding:16px 0;border-bottom:1px solid var(--p-line)}
+.l-feature-icon{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border:1px solid var(--p-line);border-radius:4px;color:var(--p-accent);background:var(--p-surface)}
+.l-feature-list h2{font-size:.875rem;font-weight:600;line-height:1.5;margin:0 0 3px}
+.l-feature-list p{font-size:.8125rem;line-height:1.7;color:var(--p-muted);margin:0}
+.l-data-notice{margin:20px 0 0;padding-left:10px;border-left:3px solid var(--p-warning-line);color:var(--p-muted);font-size:.75rem;line-height:1.7}
+.l-card{width:100%;padding:26px;border:1px solid var(--p-line);border-top:3px solid var(--p-accent);border-radius:4px;background:var(--p-surface);box-shadow:none;min-width:0}
+.l-card-heading{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.l-card-heading svg{color:var(--p-accent);flex-shrink:0}
+.l-card h2{font-size:1.25rem;font-weight:600;line-height:1.4;margin:0}
+.l-description{font-size:.8125rem;color:var(--p-muted);margin:0 0 22px}
+.login-page label{display:block;margin:16px 0 6px;font-size:.8125rem;font-weight:600}
+.login-page input{display:block;width:100%;min-width:0;min-height:46px;border:1px solid var(--p-control);border-radius:4px;background:var(--p-surface);color:var(--p-ink);font:400 1rem var(--p-sans);padding:10px}
 .login-page input[aria-invalid=true]{border:2px solid var(--p-error-ink)}
 .l-password{position:relative}
-.l-password input{padding-right:78px;font-family:var(--p-mono)}
-.l-password button{position:absolute;inset:0 0 0 auto;min-height:44px;width:72px;padding:6px;border:0;border-left:1px solid var(--p-line);border-radius:0 4px 4px 0;background:transparent;color:var(--p-secondary);font:400 11px var(--p-sans);cursor:pointer}
-.l-help{color:var(--p-muted);font-size:11px;margin:7px 0 0}
-.l-submit{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;margin-top:22px;padding:10px;border:1px solid var(--p-accent);border-radius:4px;background:var(--p-accent);color:var(--p-accent-ink);font:600 13px var(--p-sans);cursor:pointer}
+.l-password input{padding-right:82px;font-family:var(--p-mono)}
+.l-password button{position:absolute;inset:0 0 0 auto;min-height:46px;width:78px;padding:6px;border:0;border-left:1px solid var(--p-line);border-radius:0 4px 4px 0;background:transparent;color:var(--p-secondary);font:400 .75rem var(--p-sans);cursor:pointer}
+.l-help{color:var(--p-muted);font-size:.75rem;margin:7px 0 0}
+.l-submit{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:46px;margin-top:22px;padding:11px;border:1px solid var(--p-accent);border-radius:4px;background:var(--p-accent);color:var(--p-accent-ink);font:600 .875rem var(--p-sans);cursor:pointer}
 .l-submit:hover:not(:disabled){text-decoration:underline;text-underline-offset:3px}
 .l-submit:disabled{cursor:not-allowed;opacity:.65}
-.l-error:not(:empty),.l-unavailable{margin:12px 0 0;padding:10px 12px;border:1px solid currentColor;border-radius:4px;color:var(--p-error-ink);background:var(--p-error-bg);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
-.l-status{margin:8px 0 0;min-height:18px;font-size:11px;color:var(--p-muted)}
-.l-assistance{margin-top:14px;padding-top:10px;border-top:1px solid var(--p-line);font-size:12px;color:var(--p-muted)}
+.l-error:not(:empty),.l-unavailable{margin:12px 0 0;padding:10px 12px;border:1px solid currentColor;border-radius:4px;color:var(--p-error-ink);background:var(--p-error-bg);font-size:.8125rem;line-height:1.6;overflow-wrap:anywhere}
+.l-status{margin:8px 0 0;min-height:20px;font-size:.75rem;color:var(--p-muted)}
+.l-caps,.l-offline{margin:10px 0 0;padding:8px 10px;border-left:3px solid var(--p-warning-line);background:var(--p-warning-bg);color:var(--p-warning-ink);font-size:.75rem;line-height:1.6}
+.l-offline{margin-bottom:12px}
+.l-assistance{margin-top:14px;padding-top:10px;border-top:1px solid var(--p-line);font-size:.8125rem;color:var(--p-muted)}
 .l-assistance summary{min-height:44px;cursor:pointer;align-content:center;color:var(--p-secondary)}
-.l-assistance p{margin:6px 0 0}
-.l-private{display:flex;gap:7px;align-items:flex-start;margin:14px 0 0;color:var(--p-muted);font-size:10px;line-height:1.7}
-.l-private svg{flex-shrink:0;margin-top:2px}
-.l-footer{width:100%;max-width:1160px;margin:0 auto;padding:12px 0 16px;border-top:1px solid var(--p-line);font-size:11px;color:var(--p-muted)}
+.l-assistance p{margin:8px 0 0}
+.l-assistance ol{margin:10px 0;padding-left:20px;line-height:1.8}
+.l-private{display:flex;gap:7px;align-items:flex-start;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--p-line);color:var(--p-muted);font-size:.75rem;line-height:1.7}
+.l-private svg{flex-shrink:0;margin-top:3px}
+.l-footer{width:100%;max-width:1160px;margin:0 auto;padding:14px 0 20px;border-top:1px solid var(--p-line);font-size:.75rem;color:var(--p-muted)}
 .login-page noscript p{padding:10px;border:1px solid var(--p-control);border-radius:4px}
 .login-page .a-theme{min-height:44px}
-@media(max-width:500px){.login-page{padding:0 16px}.l-header{min-height:70px;gap:12px}.l-brand{font-size:12px}.l-brand small{font-size:10px}.l-brand svg{width:21px}.l-layout{padding:24px 0}.l-card{padding:20px 16px}.l-header .a-theme{font-size:0;gap:0;padding:9px;min-width:44px}.l-header .a-theme svg{width:18px}.l-footer{font-size:10px}}
+[hidden]{display:none!important}
+@media(max-width:800px){.l-layout{grid-template-columns:1fr;max-width:520px;gap:26px;padding:28px 0}.l-project h1{font-size:1.625rem}.l-project-lead{margin-bottom:18px}.l-feature-list{display:none}.l-data-notice{margin-top:14px}.l-card{padding:24px}}
+@media(max-width:500px){.login-page{padding:0 16px 60px}.l-header{min-height:70px;gap:12px}.l-brand{font-size:.8125rem}.l-brand small{font-size:.6875rem}.l-brand svg{width:21px}.l-layout{padding:24px 0;gap:22px}.l-card{padding:22px 18px}.l-header .a-theme{font-size:0;gap:0;padding:9px;min-width:44px}.l-header .a-theme svg{width:18px}.l-footer{font-size:.6875rem}}
+:root[data-a-large=true] .l-header{flex-wrap:wrap;padding:12px 0}
+:root[data-a-large=true] .l-layout{grid-template-columns:1fr;max-width:680px}
+:root[data-a-large=true] .l-password input{padding-right:10px}
+:root[data-a-large=true] .l-password{display:flex;flex-direction:column;gap:8px}
+:root[data-a-large=true] .l-password button{position:static;width:100%;min-height:44px;border:1px solid var(--p-control);border-radius:4px}
 `;
 
 export function loginHtml(configured:boolean) { return `<!doctype html>
 <html lang="es" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Acceso · Gestión de sedimentos</title><script>${APPEARANCE_SCRIPT}</script><style>${APPEARANCE_CSS}${loginCss}</style></head>
 <body class="login-page"><a class="a-skip" href="#acceso">Saltar al inicio de sesión</a>
 <header class="l-header"><div class="l-brand"><span class="l-logo">${layers}</span><span>Gestión de sedimentos<small>UNAL Sede Manizales</small></span></div><button id="theme" class="a-theme" type="button" aria-label="Activar modo oscuro"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Modo oscuro</span></button></header>
-<main class="l-layout"><section class="l-card" id="acceso" tabindex="-1" aria-labelledby="project-title"><h1 id="project-title">Acceso del equipo</h1><p class="l-description">Ingrese con su cuenta autorizada para consultar los resultados del embalse.</p>
+<main class="l-layout"><section class="l-project" aria-labelledby="project-title"><h1 id="project-title">Gestión de sedimentos en embalses</h1><p class="l-location"><svg width="17" height="20" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 22S2 14 2 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="10" cy="9" r="2.5"/></svg>Embalse Amaní · Caldas, Colombia</p><p class="l-project-lead">Consulte imágenes satelitales, contornos de agua y series temporales con su procedencia y calidad.</p>
+<ul class="l-feature-list"><li><span class="l-feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16M15 5v16"/></svg></span><div><h2>Visor geográfico</h2><p>Imagen RGB, contorno y coordenadas del embalse.</p></div></li><li><span class="l-feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 3v17h17M7 14l4-5 4 3 5-7"/></svg></span><div><h2>Evolución temporal</h2><p>Variables, unidades y calidad por fecha.</p></div></li><li><span class="l-feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg></span><div><h2>Procedencia de los datos</h2><p>Fuentes, versiones y condiciones de acceso.</p></div></li></ul><p class="l-data-notice">Datos de demostración identificados en el visor. Los datos reales de procesamiento están pendientes de integración.</p></section>
+<section class="l-card" id="acceso" tabindex="-1" aria-labelledby="access-title"><div class="l-card-heading"><svg width="22" height="24" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="10" width="14" height="10" rx="2"/><path d="M6 10V6a4 4 0 0 1 8 0v4"/></svg><h2 id="access-title">Acceso del equipo</h2></div><p class="l-description">Ingrese con su cuenta autorizada para consultar los resultados del embalse.</p>
 ${configured?'':'<p class="l-unavailable" role="status">El acceso del equipo está en preparación. Contacte a la administración del proyecto.</p>'}
-<noscript><p>Active JavaScript para iniciar sesión en esta plataforma.</p></noscript>
-<form id="login" novalidate aria-describedby="account-help"><label for="email">Correo electrónico</label><input id="email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required aria-describedby="account-help"><p id="account-help" class="l-help">Use el correo autorizado por la administración del proyecto.</p><label for="password">Contraseña</label><div class="l-password"><input id="password" name="password" type="password" autocomplete="current-password" required><button id="password-toggle" type="button" aria-label="Mostrar contraseña" aria-controls="password" aria-pressed="false">Mostrar</button></div><button id="submit" class="l-submit" type="submit" ${configured?'':'disabled'}><span>Iniciar sesión</span><span aria-hidden="true">→</span></button><p id="auth-status" class="l-status" role="status" aria-live="polite"></p><p id="error" class="l-error" role="alert" tabindex="-1"></p></form>
-<details class="l-assistance"><summary>¿Necesita acceso o ayuda para ingresar?</summary><p>Las cuentas son administradas por el proyecto. Solicite el alta o la recuperación de su cuenta a la persona responsable de la plataforma.</p></details><p class="l-private"><svg width="14" height="16" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="10" width="14" height="10" rx="2"/><path d="M6 10V6a4 4 0 0 1 8 0v4"/></svg>Consulta privada. Los datos de demostración se identifican dentro de la plataforma.</p></section></main>
-<footer class="l-footer">Universidad Nacional de Colombia · Sede Manizales</footer>
+<noscript><p>Active JavaScript para iniciar sesión en esta plataforma.</p></noscript><p id="network-status" class="l-offline" role="status" hidden>Sin conexión a internet. Restablézcala para iniciar sesión.</p>
+<form id="login" novalidate aria-describedby="account-help"><label for="email">Correo electrónico</label><input id="email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required aria-describedby="account-help"><p id="account-help" class="l-help">Use el correo autorizado por la administración del proyecto.</p><label for="password">Contraseña</label><div class="l-password"><input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="caps-lock"><button id="password-toggle" type="button" aria-label="Mostrar contraseña" aria-controls="password" aria-pressed="false">Mostrar</button></div><p id="caps-lock" class="l-caps" role="status" hidden>Bloq Mayús está activado.</p><button id="submit" class="l-submit" type="submit" ${configured?'':'disabled'}><span>Iniciar sesión</span><span aria-hidden="true">→</span></button><p id="auth-status" class="l-status" role="status" aria-live="polite"></p><p id="error" class="l-error" role="alert" tabindex="-1"></p></form>
+<details class="l-assistance"><summary>Ayuda para ingresar</summary><ol><li>Use el correo con el que fue autorizado en el proyecto.</li><li>Revise Bloq Mayús y utilice «Mostrar» para comprobar la escritura.</li><li>Si no recuerda la contraseña o su cuenta no está autorizada, contacte a la administración del proyecto.</li></ol><p>No hay registro abierto. No comparta su contraseña para solicitar ayuda.</p></details><p class="l-private"><svg width="14" height="16" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="10" width="14" height="10" rx="2"/><path d="M6 10V6a4 4 0 0 1 8 0v4"/></svg>Acceso privado. La consulta y la descarga dependen de los permisos de su cuenta.</p></section></main>
+<footer class="l-footer">Universidad Nacional de Colombia · Sede Manizales</footer>${READING_PANEL_HTML}
 <script>
 (function(){
  const theme=document.getElementById('theme');
  function themeLabel(){const dark=document.documentElement.dataset.theme==='dark';theme.setAttribute('aria-label',dark?'Activar modo claro':'Activar modo oscuro');theme.querySelector('span').textContent=dark?'Modo claro':'Modo oscuro';}
+ window.addEventListener('sedimentos-theme-change',themeLabel);
  themeLabel();theme.addEventListener('click',()=>{const mode=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=mode;try{localStorage.setItem('sedimentos-theme',mode);}catch(e){}themeLabel();});
  const form=document.getElementById('login'),email=document.getElementById('email'),password=document.getElementById('password'),submit=document.getElementById('submit'),error=document.getElementById('error'),status=document.getElementById('auth-status'),toggle=document.getElementById('password-toggle');
  toggle.addEventListener('click',()=>{const show=password.type==='password';password.type=show?'text':'password';toggle.textContent=show?'Ocultar':'Mostrar';toggle.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');toggle.setAttribute('aria-pressed',String(show));});
+ const caps=document.getElementById('caps-lock'),network=document.getElementById('network-status');
+ function capsState(event){caps.hidden=!event.getModifierState('CapsLock');}
+ password.addEventListener('keydown',capsState);password.addEventListener('keyup',capsState);password.addEventListener('blur',()=>{caps.hidden=true;});
+ function connection(){network.hidden=navigator.onLine;}
+ window.addEventListener('online',connection);window.addEventListener('offline',connection);connection();
  [email,password].forEach(input=>input.addEventListener('input',()=>input.removeAttribute('aria-invalid')));
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(submit.disabled)return;error.textContent='';status.textContent='';
@@ -66,4 +97,4 @@ ${configured?'':'<p class="l-unavailable" role="status">El acceso del equipo est
   finally{clearTimeout(timer);submit.disabled=false;submit.querySelector('span').textContent='Iniciar sesión';form.removeAttribute('aria-busy');}
  });
 })();
-</script></body></html>`; }
+</script><script>${READING_PANEL_SCRIPT}</script></body></html>`; }

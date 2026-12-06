@@ -1,37 +1,62 @@
-# HERMES 64400
+# Gestión de sedimentos en embalses
 
-Innovación en el Uso de Imágenes Satelitales y Simulación Numérica para la Gestión de Sedimentos en Represas de Colombia.
+Plataforma de investigación de la Universidad Nacional de Colombia, Sede Manizales, para consultar imágenes satelitales, contornos de agua e indicadores temporales de varios embalses.
 
-Universidad Nacional de Colombia, Sede Manizales. Entrega J2 de Juan Manuel Lotero Rojo. Este aplicativo funciona de manera independiente.
+**Web:** https://gesti-n-sedimentos.jloteror.workers.dev/ · **Código de entrega:** rama `main`.
 
-[Repositorio privado del proyecto](https://github.com/loterini0/Gesti-n-sedimentos) 
-## Ejecutar
+## Qué contiene
 
-Necesitas Node.js 22.13 o superior y npm.
+- Web institucional con catálogo público, visor, series y espacio privado del equipo.
+- Aplicación Android en Flutter con muestra local, catálogo del servicio, acceso autorizado y exportación CSV según permisos.
+- API en Cloudflare Workers. Supabase valida identidad, permisos, cuotas y auditoría.
+
+Amaní es la única muestra disponible. La imagen Sentinel-2 del 6 de agosto de 2021 es observada, el contorno es provisional y las series son ficticias. Los productos de Óscar siguen pendientes. NDTI y B04/B03 son indicadores relativos sin calibrar; no expresan mg/L, NTU ni cantidad de sedimentos.
+
+## Ejecutar la web
+
+Node.js 24 y npm:
 
 ```bash
-npm run install:ci
+npm ci
 npm run dev
 ```
 
-Abre la dirección indicada en la terminal. El visor está en la página principal.
+Abra la URL local que indique Wrangler. La consulta pública funciona sin Supabase. El acceso privado requiere las variables de servidor descritas en [despliegue](deploy/cloudflare/README.md).
 
-Imagen real de Sentinel-2, contorno provisional y serie ficticia identificada. La variable y unidad del modelo siguen pendientes de confirmación.
+```bash
+npm run build
+npm run deploy:external
+```
 
-Requisitos, arquitectura, contrato, informe y guion de exposición: `j2/`. Datos de prueba: `public/j2-data/`.
+El último comando despliega en su cuenta de Cloudflare; requiere acceso autorizado. El sitio funciona fuera de ChatGPT.
+
+## Android
+
+[Instalación, compilación y servicios de Flutter](mobile/README.md). La acción **Plataforma web y Android** genera una APK ARM64 de prueba y capturas de revisión. Los artefactos privados duran 14 días; descargue la APK para conservar la entrega. La firma de producción sigue pendiente.
+
+## Organización
+
+| Carpeta | Contenido |
+| --- | --- |
+| `app/plataforma`, `components/j3` | Interfaz web del equipo |
+| `lib/platform` | Contratos, API, permisos y páginas públicas |
+| `mobile` | Aplicación Flutter, pruebas y puente Android |
+| `deploy/cloudflare` | Worker y configuración del alojamiento actual |
+| `public` | Fuentes y datos de demostración seleccionados |
+| `j3/supabase` | Esquema y comprobaciones de la base de datos |
+| `docs` | Arquitectura, integración y guía de entrega actuales |
+| `j2`, `api`, `j3/worker` | Evidencias y referencias de etapas anteriores |
+
+Los nombres J2/J3 se conservan para trazabilidad técnica; no son apartados del producto. Las referencias anteriores no sustituyen el despliegue de `deploy/cloudflare`.
 
 ## Validar
 
 ```bash
-node --experimental-strip-types scripts/validate-j2.mjs
-node node_modules/typescript/bin/tsc --noEmit
+npm test
+npx tsc --noEmit --project tsconfig.external.json
 npm run build
 ```
 
-## Catálogo temporal
+La integración continua también prueba la web en navegador, accesibilidad automática y Flutter. Estas comprobaciones no equivalen a certificación de accesibilidad ni reemplazan las pruebas en teléfonos físicos.
 
-El visor permite elegir entre tres imágenes reales de Amaní y filtrar por nubosidad de escena. Cada fecha tiene sus archivos y metadatos. La serie de ejemplo es independiente y no hay resultados del modelo asociados.
-
-La web consume `/api/catalogo`. El contrato y la referencia Python para la futura integración con Google Cloud están en `j2/docs/catalogo_api.md` y `api/`. La conexión institucional aún no está activa.
-
-Comprobar catálogo y recursos: `node --experimental-strip-types scripts/validate-catalog.mjs`.
+[Guía de entrega](docs/ENTREGA.md) · [Arquitectura y servicios](docs/ARQUITECTURA.md) · [Integración con Óscar](docs/INTEGRACION_DATOS.md).

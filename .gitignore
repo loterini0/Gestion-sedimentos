@@ -48,3 +48,10 @@ yarn-error.log*
 
 __pycache__/
 *.pyc
+
+# External application and verification outputs
+/deploy/cloudflare/dist/
+/deploy/cloudflare/ui-worker/
+/ui-worker/
+/ui-checks/
+**/.wrangler/

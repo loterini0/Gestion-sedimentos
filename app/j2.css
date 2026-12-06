@@ -52,6 +52,7 @@ html,body {margin:0; padding:0;} button {border:0;} button,a,input,select {box-s
 .j2-source-badge.provisional { color: #84601f; background: #fbf1dd; }
 .j2-source-badge.demo { color: #735080; background: #f2eafa; }
 .j2-map-frame { position: relative; height: 555px; background: #21343e; }
+.j2-basemap-status { margin: 0; padding: 12px 16px; background: #f0f5f7; color: #173d49; font-size: 14px; line-height: 1.5; }
 .j2-map-canvas { width: 100%; height: 100%; background-color: #24353e; background-image: linear-gradient(#ffffff09 1px, transparent 1px), linear-gradient(90deg, #ffffff09 1px, transparent 1px); background-size: 60px 60px; }
 .j2-map-canvas .leaflet-image-layer { filter: brightness(1.12); }
 .j2-map-heading { position: absolute; top: 17px; left: 17px; z-index: 500; padding: .55rem .75rem; border-radius: 5px; border: 1px solid #ffffff38; background: #112b36e8; color: #e5f5f5; display: flex; gap: .75rem; align-items: center; box-shadow: 0 2px 10px #10222e40; pointer-events: none; }

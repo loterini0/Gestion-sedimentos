@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Map as LeafletMap, GeoJSON as GeoJsonLayer, ImageOverlay, TileLayer } from 'leaflet';
 import { monthLabel, type J2Dataset } from '../../lib/j2-data';
 import 'leaflet/dist/leaflet.css';
@@ -12,9 +12,10 @@ interface MapViewerProps {
   showBasemap: boolean;
   showBoundary: boolean;
   opacity: number;
+  controls?: ReactNode;
 }
 
-export default function MapViewer({ dataset, boundary, showImage, showBoundary, showBasemap, opacity }: MapViewerProps) {
+export default function MapViewer({ dataset, boundary, showImage, showBoundary, showBasemap, opacity, controls }: MapViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const basemapRef = useRef<TileLayer | null>(null);
@@ -22,11 +23,13 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
   const boundaryRef = useRef<GeoJsonLayer | null>(null);
   const [coordinates, setCoordinates] = useState('Toca el mapa para consultar coordenadas');
   const [failure, setFailure] = useState('');
+  const [basemapFailure, setBasemapFailure] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     setReady(false);
     setFailure('');
+    setBasemapFailure(false);
     setCoordinates('Toca el mapa para consultar coordenadas');
     let disposed = false;
     let resizeObserver: ResizeObserver | undefined;
@@ -44,7 +47,15 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
       const basemap = leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
         maxZoom: 17,
-      }).addTo(map);
+        // Identify the actual site without sharing private paths or query strings.
+        referrerPolicy: 'strict-origin-when-cross-origin',
+      });
+      basemap.once('tileerror', () => {
+        if (disposed) return;
+        basemap.remove();
+        basemapRef.current = null;
+        setBasemapFailure(true);
+      });
       basemapRef.current = basemap;
       const [west, south, east, north] = dataset.manifest.image.bounds;
       const imageBounds = leaflet.latLngBounds([south, west], [north, east]);
@@ -58,7 +69,7 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
       }).addTo(map);
       boundaryRef.current = polygon;
       map.fitBounds(imageBounds.pad(0.03));
-      map.attributionControl.addAttribution('Copernicus Sentinel-2 · Earth Search');
+      const credit=document.createElement('span');credit.textContent=dataset.manifest.image.source;map.attributionControl.addAttribution(credit.outerHTML);
       leaflet.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
       map.on('click', event => {
         setCoordinates(`${event.latlng.lat.toFixed(5)}°, ${event.latlng.lng.toFixed(5)}° · WGS 84`);
@@ -100,16 +111,19 @@ export default function MapViewer({ dataset, boundary, showImage, showBoundary, 
   }
 
   return (
-    <div className="j2-map-frame">
-      <div ref={containerRef} className="j2-map-canvas" aria-label="Visor de imagen satelital georreferenciada y polígono de Amaní" />
+    <><div className="j2-map-frame">
+      <div ref={containerRef} className="j2-map-canvas" role="region" aria-label={`Visor de imagen satelital georreferenciada y polígono de ${dataset.manifest.reservoir.name}. Use las flechas para desplazar el mapa y los botones para acercar o centrar.`} />
       <div className="j2-map-heading"><span>Imagen real</span><strong>{dataset.manifest.image.acquired_at.slice(8,10)} de {monthLabel(dataset.manifest.image.acquired_at.slice(0,10))}</strong></div>
       <div className="j2-map-buttons">
         <button aria-label="Acercar mapa" onClick={() => mapRef.current?.zoomIn()}>+</button>
         <button aria-label="Alejar mapa" onClick={() => mapRef.current?.zoomOut()}>−</button>
-        <button className="j2-map-fit" onClick={fitReservoir}>Centrar</button>
+        {!controls && <button className="j2-map-fit" onClick={fitReservoir}>Centrar</button>}
       </div>
+      {controls && <div className="p-map-tools" role="group" aria-label="Capas y encuadre del mapa">{controls}<button type="button" className="j2-map-fit" onClick={fitReservoir}>Centrar</button></div>}
       {failure && <p className="j2-map-failure" role="alert">{failure}</p>}
       <div className="j2-map-coordinates" role="status">{coordinates}</div>
     </div>
+    {basemapFailure && <p className="j2-basemap-status" role="status">Mapa de referencia no disponible. Puede seguir consultando la imagen satelital, el contorno y las coordenadas sobre el fondo neutro.</p>}
+    </>
   );
 }

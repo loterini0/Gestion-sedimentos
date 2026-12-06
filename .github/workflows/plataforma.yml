@@ -34,6 +34,10 @@ jobs:
           channel: stable
           flutter-version: '3.50.1'
           cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r mobile/requirements-build.txt
       - run: python3 mobile/build.py
       - uses: actions/upload-artifact@v4
         with:
@@ -41,4 +45,5 @@ jobs:
           path: |
             mobile/build/gestion-sedimentos-demo.apk
             mobile/build/pubspec.lock
+            mobile/build/review/
           retention-days: 14

@@ -1,7 +1,7 @@
 name: gestion_sedimentos
 description: Cliente Android del proyecto de gestión de sedimentos en embalses.
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 environment:
   sdk: '>=3.10.0 <4.0.0'
   flutter: '>=3.41.0'
@@ -21,3 +21,12 @@ flutter:
     - assets/amani.json
     - assets/amani_boundary.geojson
     - assets/demo_rgb.jpg
+  fonts:
+    - family: IBM Plex Sans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+          weight: 600
+    - family: IBM Plex Mono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf

@@ -121,3 +121,19 @@ test('private workspace accepts any granted catalog reservoir but isolates origi
  for(const path of ['/j2-data/amani_web.jpg','/%6A2-data/amani_web.jpg','/reservoirs/amani/image.jpg','/reservoirs/unpublished/image.jpg','/reservoirs/test_second/original.tif'])assert.equal((await app(req(path))).status,403,path);
  assert.equal(calls,1);assert.equal((await app(req('/reservoirs/test_second/image.jpg'))).status,200);assert.equal(calls,2);
 });
+
+test('public mobile catalog and package reveal only the published sample, without auth or quotas',async()=>{
+  const {publicSampleApi}=await import('../lib/platform/public-api.ts');
+  const gateway=setup(null,false,false);
+  assert.equal((await gateway.handler(req('/api/public/v1/embalses'))).status,200);
+  assert.equal(gateway.count(),0);
+  const catalog=await publicSampleApi(new Request('https://example.test/api/public/v1/embalses')).json() as {items:{id:string}[]};
+  assert.equal(catalog.items.length,1);assert.equal(catalog.items[0].id,'amani');
+  const response=publicSampleApi(new Request('https://example.test/api/public/v1/paquete?embalse=amani'));
+  const pack=await response.json() as {reservoir:{id:string};image:{url:string};observations:{calidad:string;valor:number|null}[]};assert.equal(pack.reservoir.id,'amani');assert.equal(pack.observations.length,20);
+  assert.ok(pack.observations.filter(r=>r.calidad!=='valido').every(r=>r.valor===null));
+  assert.ok(pack.image.url.startsWith('/muestra/'));assert.ok(!JSON.stringify(pack).includes('sourceFile'));
+  assert.equal(publicSampleApi(new Request('https://example.test/api/public/v1/paquete?embalse=desconocido')).status,404);
+  assert.equal(publicSampleApi(new Request('https://example.test/api/public/v1/embalses',{method:'POST'})).status,405);
+  assert.equal(publicSampleApi(new Request('https://example.test/api/public/v1/perfiles')).status,404);
+});

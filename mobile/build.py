@@ -28,9 +28,20 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
     for name in ['lib', 'test', 'assets']:
         shutil.rmtree(project / name, ignore_errors=True)
         shutil.copytree(root / name, project / name)
+    # The same licensed fonts as the web, converted losslessly for Flutter.
+    from fontTools.ttLib import TTFont
+    font_root = root.parent / 'public/fonts'
+    destination_fonts = project / 'assets/fonts'
+    destination_fonts.mkdir(exist_ok=True)
+    for source in font_root.glob('*.woff2'):
+        font = TTFont(source)
+        font.flavor = None
+        font.save(destination_fonts / source.with_suffix('.ttf').name)
+    shutil.copyfile(font_root / 'LICENSE.txt', destination_fonts / 'LICENSE.txt')
     shutil.copyfile(root / 'pubspec.yaml', project / 'pubspec.yaml')
     if (root / 'pubspec.lock').exists():
         shutil.copyfile(root / 'pubspec.lock', project / 'pubspec.lock')
+    shutil.copyfile(root / 'android/MainActivity.kt', project / 'android/app/src/main/kotlin/co/edu/unal/sedimentos/gestion_sedimentos/MainActivity.kt')
     manifest = project / 'android/app/src/main/AndroidManifest.xml'
     android = 'http://schemas.android.com/apk/res/android'
     ET.register_namespace('android', android)
@@ -40,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
     tree.write(manifest, encoding='utf-8', xml_declaration=True)
     run(['flutter', 'pub', 'get'])
     run(['flutter', 'analyze', '--no-fatal-infos'])
-    run(['flutter', 'test'])
+    run(['flutter', 'test', '--dart-define=CAPTURE_UI=true'])
     if not args.test_only:
         # Optimize the trial APK for current ARM64 phones. The generated template
         # uses the Android debug signing key; production signing is a separate step.
@@ -55,6 +66,8 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
         destination.parent.mkdir(exist_ok=True)
         shutil.copyfile(project / 'build/app/outputs/flutter-apk/app-release.apk', destination)
         print('APK_OUTPUT=' + str(destination))
+    if (project / 'build/review').exists():
+        shutil.copytree(project / 'build/review', root / 'build/review', dirs_exist_ok=True)
     lock = project / 'pubspec.lock'
     if lock.exists():
         (root / 'build').mkdir(exist_ok=True)

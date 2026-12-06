@@ -93,8 +93,8 @@ export const READING_PANEL_HTML=`<button type="button" class="a-access-trigger" 
 
 export const READING_CSS=`
 html{font-size:calc(100% * var(--a-scale,1));scroll-padding-bottom:76px}
-.platform,.login-page{padding-bottom:60px}
-.a-access-trigger{position:fixed;right:12px;bottom:12px;z-index:2500;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--p-accent);border-radius:4px;background:var(--p-accent);color:var(--p-accent-ink);font:600 .8125rem var(--p-sans);cursor:pointer;box-shadow:none}
+.a-reading-root{display:contents}
+.a-access-trigger{position:static;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:10px 14px;border:1px solid var(--p-accent);border-radius:4px;background:var(--p-accent);color:var(--p-accent-ink);font:600 .8125rem var(--p-sans);cursor:pointer;box-shadow:none}
 .a-panel{position:fixed;inset:0 0 0 auto;width:min(420px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-left:1px solid var(--p-control);border-radius:0;background:var(--p-surface);color:var(--p-ink);font:400 .875rem/1.6 var(--p-sans);overflow-y:auto;overscroll-behavior:contain;box-shadow:none}
 .a-panel[open]{animation:a-panel-enter .16s ease-out}
 .a-panel::backdrop{background:#0f172a66}
@@ -107,7 +107,7 @@ html{font-size:calc(100% * var(--a-scale,1));scroll-padding-bottom:76px}
 .a-panel h3{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;font-size:.875rem;font-weight:600}
 .a-panel output{font:400 .8125rem var(--p-mono);font-variant-numeric:tabular-nums;color:var(--p-muted)}
 .a-scale-controls{display:flex;align-items:center;gap:10px}
-.a-scale-controls button{min-height:44px;min-width:44px;padding:6px;border:1px solid var(--p-control);border-radius:4px;background:var(--p-surface);color:var(--p-ink);font:600 1rem var(--p-sans);cursor:pointer}
+.a-scale-controls button{min-height:44px;min-width:2.75rem;flex-shrink:0;padding:6px;border:1px solid var(--p-control);border-radius:4px;background:var(--p-surface);color:var(--p-ink);font:600 1rem var(--p-sans);cursor:pointer}
 .a-scale-controls button:disabled{opacity:.5;cursor:not-allowed}
 .a-scale-controls input[type=range]{width:100%;min-width:0;min-height:44px;accent-color:var(--p-accent);padding:0;border:0;background:transparent}
 .a-panel-help{font-size:.75rem;line-height:1.7;color:var(--p-muted);margin:8px 0 0}

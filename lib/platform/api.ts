@@ -15,6 +15,8 @@ export interface ApiDependencies {
   layers(reservoir: string): unknown;
   configured: boolean;
   cookiePath?: '/' | '/api/v1';
+  recover?(email:string):Promise<void>;
+  resetPassword?(token:string,password:string):Promise<void>;
 }
 const json = (data: unknown, status = 200, extra: Record<string,string> = {}) => new Response(JSON.stringify(data), {
   status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff',...extra},
@@ -39,6 +41,23 @@ export function createPlatformApi(deps: ApiDependencies) {
       const cookiePath=deps.cookiePath??'/api/v1';
       if (request.method === 'POST' && path === '/api/v1/logout') return json({ok:true},200,{'Set-Cookie':`sedimentos_session=; HttpOnly; Secure; SameSite=Strict; Path=${cookiePath}; Max-Age=0`});
       if (!deps.configured) throw new ApiError(503,'El acceso del equipo todavía no está configurado. La demostración no contiene resultados científicos.');
+      if (request.method==='POST'&&['/api/v1/recuperacion','/api/v1/restablecer'].includes(path)) {
+        if(!request.headers.get('content-type')?.startsWith('application/json'))throw new ApiError(415,'Use JSON.');
+        const body=await smallJsonBody(request),ip=(request.headers.get('cf-connecting-ip')??'unknown').slice(0,64);
+        if(!await deps.consume(`recovery-ip:${ip}`,5,60))throw new ApiError(429,'Demasiados intentos. Espere un minuto.');
+        if(path==='/api/v1/recuperacion'){
+          if(!deps.recover)throw new ApiError(503,'La recuperación por correo aún no está disponible.');
+          if(typeof body?.email!=='string'||body.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email))throw new ApiError(400,'Ingrese un correo electrónico válido.');
+          const email=body.email.trim().toLowerCase();
+          if(!await deps.consume(`recovery-email:${email}`,1,60))throw new ApiError(429,'Espere un minuto antes de solicitar otro enlace.');
+          await deps.recover(email);
+          return json({message:'Si la cuenta existe y el envío está habilitado para su correo, recibirá un enlace de recuperación. Revise también la carpeta de correo no deseado.'},202);
+        }
+        if(!deps.resetPassword)throw new ApiError(503,'La recuperación aún no está disponible.');
+        if(typeof body?.token!=='string'||body.token.length>8192||!/^[a-zA-Z0-9._-]+$/.test(body.token)||typeof body.password!=='string'||body.password.length<12||body.password.length>128)throw new ApiError(400,'El enlace debe ser válido y la contraseña debe tener entre 12 y 128 caracteres.');
+        await deps.resetPassword(body.token,body.password);
+        return json({ok:true},200,{'Set-Cookie':`sedimentos_session=; HttpOnly; Secure; SameSite=Strict; Path=${cookiePath}; Max-Age=0`});
+      }
       if (path === '/api/v1/login' && request.method === 'POST') {
         if (!request.headers.get('content-type')?.startsWith('application/json')) throw new ApiError(415,'Use JSON.');
         const body=await smallJsonBody(request);

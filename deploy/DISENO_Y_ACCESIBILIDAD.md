@@ -38,3 +38,21 @@ El panel admite Tab, Mayús + Tab y Esc; al cerrarse devuelve el foco al botón 
 El acceso utiliza una composición editorial con localización de Amaní y tres descripciones funcionales acompañadas de iconos. No muestra imágenes, geometrías o resultados privados antes de autenticar. En móvil se simplifica para priorizar el formulario. Incluye mostrar/ocultar contraseña, aviso de Bloq Mayús, aviso de desconexión, ayuda desplegable y mensajes de validación y espera. No se agrega registro abierto ni se simula recuperación de contraseña por correo: la ayuda remite a la administración del proyecto.
 
 Las pruebas de navegador revisan persistencia del panel entre acceso y visor, aislamiento del foco, cierre con Esc, tamaño al 200 %, ambos temas, reflujo a 320 px, desconexión y errores de acceso. Se conservan capturas y resultados de axe como evidencia. La comprobación con lector de pantalla y dispositivos físicos sigue pendiente.
+
+## Consulta científica y contexto temporal
+
+La disponibilidad mensual se calcula desde las observaciones recibidas: solo cuenta variables válidas y con valor. La selección conserva los registros parciales o no válidos como vacíos. El mes consultado se muestra junto a un aviso explícito de que la imagen observada permanece en agosto de 2021; no se generan imágenes mensuales ficticias.
+
+La ficha técnica lee fecha, escena, bandas, resolución original, nubosidad de escena, sistemas de referencia, método del contorno y versión desde el manifiesto espacial. La serie muestra su propia fuente, versión, tipo, calidad y cobertura. No se presenta la nubosidad de la escena como cobertura válida del embalse. Número de escenas del compuesto y versión del modelo quedan pendientes, porque no se han recibido esos productos.
+
+Una guía explica cada indicador, unidad y limitación. La capa NDTI aparece pendiente y deshabilitada hasta recibir el ráster y la leyenda científica. Los controles de capas se pliegan inicialmente en celular. Accesibilidad está en la cabecera y no flota sobre textos ni controles.
+
+Los enlaces de consulta conservan sección, variable y mes mediante parámetros permitidos. No contienen credenciales, tokens ni observaciones y no conceden permisos; las páginas y activos siguen pasando por el control de acceso. No guardan todavía el encuadre del mapa.
+
+## Recuperación de contraseña
+
+El acceso admite solicitar un enlace con correo, límite distribuido por IP/correo, validación y mensajes de error. Usa Supabase Auth y una URL de retorno exacta al acceso de Cloudflare. No registra cuentas nuevas. La pantalla de recuperación elimina los tokens del fragmento inmediatamente y los conserva solo en memoria hasta completar el cambio. La API valida el token y la membresía activa del proyecto antes de actualizar la contraseña, registra el intento y elimina la cookie del portal al completar; después se requiere iniciar sesión de nuevo.
+
+El formulario exige confirmación y entre 12 y 128 caracteres. Los tests usan cuentas y tokens sintéticos; no envían correos reales ni cambian contraseñas de usuarios. La configuración inicial del proyecto no tenía SMTP propio y su Site URL apuntaba a localhost. Debe apuntar al acceso de Cloudflare; el servicio de correo predeterminado tiene restricciones y no garantiza entrega a todo el equipo. Para envío general se necesita un remitente SMTP del proyecto. La app muestra el error del servicio de forma segura y no afirma que un correo fue entregado.
+
+Pendientes de datos: productos mensuales de Óscar, comparador entre fechas y leyenda NDTI. La consola de administración de cuentas/publicación es una función posterior; estas mejoras no cambian los perfiles ni permisos existentes.

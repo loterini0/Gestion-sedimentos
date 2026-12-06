@@ -1,8 +1,9 @@
 import { ApiError, type ApiDependencies } from './api.ts';
 import type { Principal } from './access.ts';
+import { allowed } from './access.ts';
 
 export interface PlatformConfig { SUPABASE_URL?: string; SUPABASE_ANON_KEY?: string; SUPABASE_SERVICE_ROLE_KEY?: string }
-export function supabaseAccess(config: PlatformConfig, transport: typeof fetch = fetch): Pick<ApiDependencies,'authenticate'|'login'|'consume'|'audit'|'configured'> {
+export function supabaseAccess(config: PlatformConfig, transport: typeof fetch = fetch): Pick<ApiDependencies,'authenticate'|'login'|'consume'|'audit'|'configured'|'recover'|'resetPassword'> {
   const base=config.SUPABASE_URL?.replace(/\/$/,'');
   const configured=!!(base?.startsWith('https://')&&config.SUPABASE_ANON_KEY&&config.SUPABASE_SERVICE_ROLE_KEY);
   async function call<T=unknown>(path:string, init:RequestInit={}, asUser?:string) {
@@ -26,6 +27,20 @@ export function supabaseAccess(config: PlatformConfig, transport: typeof fetch =
   };
   return {
     configured,authenticate,
+    recover:async(email)=>{
+      if(!configured)throw new ApiError(503,'El servicio de recuperación no está configurado.');
+      const response=await transport(`${base}/auth/v1/recover?redirect_to=${encodeURIComponent('https://gesti-n-sedimentos.jloteror.workers.dev/login')}`,{method:'POST',signal:AbortSignal.timeout(10000),headers:{apikey:config.SUPABASE_ANON_KEY!,'Content-Type':'application/json'},body:JSON.stringify({email})});
+      if(!response.ok){
+        if(response.status===429)throw new ApiError(429,'Se alcanzó el límite de envío. Inténtelo más tarde.');
+        throw new ApiError(503,'No se pudo enviar el enlace. El envío de correo del proyecto puede requerir configuración. Contacte a la administración.');
+      }
+    },
+    resetPassword:async(token,password)=>{
+      const user=await authenticate(new Request('https://local/api/v1/session',{headers:{Authorization:`Bearer ${token}`}}));
+      if(!allowed(user,'view','amani'))throw new ApiError(403,'La cuenta no está autorizada por el proyecto.');
+      await call('/rest/v1/platform_audit',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({user_id:user.id,action:'password_reset_attempt',reservoir:'amani'})});
+      await call('/auth/v1/user',{method:'PUT',body:JSON.stringify({password})},token);
+    },
     login:async(email,password)=>{
       const session=await call<{access_token?:string;expires_in?:number}>('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})},config.SUPABASE_ANON_KEY);
       if (typeof session?.access_token!=='string'||typeof session?.expires_in!=='number') throw new ApiError(502,'Respuesta de acceso inválida.');

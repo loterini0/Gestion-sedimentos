@@ -5,5 +5,5 @@ import { mountReadingPanel, READING_CSS, READING_PANEL_HTML } from '../../lib/pl
 export default memo(function AccessibilityPanel(){
   const root=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(root.current)return mountReadingPanel(root.current);},[]);
-  return <><style>{READING_CSS}</style><div ref={root} dangerouslySetInnerHTML={{__html:READING_PANEL_HTML}}/></>;
+  return <><style>{READING_CSS}</style><div className="a-reading-root" ref={root} dangerouslySetInnerHTML={{__html:READING_PANEL_HTML}}/></>;
 });

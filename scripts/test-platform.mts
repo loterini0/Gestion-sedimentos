@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parseObservations, parseObservationsCsv, observationsCsv, presentObservation } from '../lib/platform/contract.ts';
 import { allowed, type Principal } from '../lib/platform/access.ts';
-import { createPlatformApi, ApiError } from '../lib/platform/api.ts';
+import { createPlatformApi, ApiError, type ApiDependencies } from '../lib/platform/api.ts';
+import { consultationSearch, monthAvailability, readConsultation } from '../lib/platform/presentation.ts';
 import { supabaseAccess } from '../lib/platform/supabase.ts';
 const fixture=JSON.parse(await readFile(new URL('../public/platform-demo/amani.json',import.meta.url),'utf8'));
 const observations=parseObservations(fixture.observations);
@@ -88,4 +89,48 @@ test('Supabase adapter never trusts client role and checks current active member
  const auth=supabaseAccess({SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'server'},transport);
  const request=req('session',{headers:{Authorization:'Bearer signed.token','X-Role':'administrador'}});
  assert.equal((await auth.authenticate(request)).role,'consulta');active=false;await assert.rejects(()=>auth.authenticate(request),(e:unknown)=>e instanceof ApiError&&e.status===403);
+});
+test('consultation links round trip only permitted filters, without credentials or arbitrary paths',()=>{
+ const dates=['2021-08-01','2021-11-01'];
+ assert.deepEqual(readConsultation(consultationSearch('series','area_agua',dates[0]),dates),{tab:'series',variable:'area_agua',date:dates[0]});
+ assert.deepEqual(readConsultation('?vista=https://evil.invalid&variable=unknown&mes=2021-02-30&token=private',dates),{tab:'map',variable:'ndti_mediana',date:dates[1]});
+ assert.ok(!consultationSearch('map','ndti_mediana',dates[0]).includes('token'));
+});
+test('availability never counts non-valid numeric values as usable',()=>{
+ assert.deepEqual(monthAvailability(observations,'2021-08-01'),{count:5,valid:5,quality:'valido'});
+ assert.deepEqual(monthAvailability(observations,'2021-09-01'),{count:5,valid:0,quality:'parcial'});
+ assert.deepEqual(monthAvailability(observations,'2021-10-01'),{count:5,valid:0,quality:'no_valido'});
+ assert.deepEqual(monthAvailability(observations,'2029-01-01'),{count:0,valid:0,quality:'no_valido'});
+});
+function recoveryApi(overrides:Partial<ApiDependencies>={}){
+ const calls:{kind:string;value:string}[]=[];
+ const deps:ApiDependencies={authenticate:async()=>reader,login:async()=>({access_token:'fixture',expires_in:60}),consume:async()=>true,audit:async()=>{},configured:true,observations:[],reservoirs:[],layers:()=>[],cookiePath:'/',recover:async email=>{calls.push({kind:'recover',value:email});},resetPassword:async token=>{calls.push({kind:'reset',value:token});},...overrides};
+ return{handler:createPlatformApi(deps),calls};
+}
+const recoveryRequest=(path:string,body:unknown,origin?:string)=>req(path,{method:'POST',headers:{'Content-Type':'application/json',...(origin?{Origin:origin}:{})},body:JSON.stringify(body)});
+test('password recovery is rate limited and same origin; denied requests never send mail',async()=>{
+ const denied=recoveryApi({consume:async()=>false});assert.equal((await denied.handler(recoveryRequest('recuperacion',{email:'x@example.invalid'}))).status,429);assert.equal(denied.calls.length,0);
+ const cross=recoveryApi();assert.equal((await cross.handler(recoveryRequest('recuperacion',{email:'x@example.invalid'},'https://evil.invalid'))).status,403);assert.equal(cross.calls.length,0);
+});
+test('recovery accepts a valid email without returning account existence, a session or password',async()=>{
+ const app=recoveryApi();const response=await app.handler(recoveryRequest('recuperacion',{email:'READER@example.invalid'}));
+ assert.equal(response.status,202);assert.deepEqual(app.calls,[{kind:'recover',value:'reader@example.invalid'}]);assert.equal(response.headers.get('set-cookie'),null);const body=await response.text();assert.ok(body.includes('Si la cuenta existe'));assert.ok(!body.includes('access_token'));
+});
+test('invalid recovery and reset bodies never call the identity provider',async()=>{
+ const app=recoveryApi();for(const [path,body] of [['recuperacion',{email:'invalid'}],['restablecer',{token:'bad token',password:'long fixture phrase'}],['restablecer',{token:'fixture.token',password:'short'}]] as const)assert.equal((await app.handler(recoveryRequest(path,body))).status,400);
+ assert.equal(app.calls.length,0);
+});
+test('reset only clears the app cookie after provider success, never issues a new session',async()=>{
+ const app=recoveryApi();const response=await app.handler(recoveryRequest('restablecer',{token:'fixture.token',password:'synthetic phrase only'}));assert.equal(response.status,200);assert.equal(app.calls.length,1);assert.match(response.headers.get('set-cookie')!,/Max-Age=0/);
+ const denied=recoveryApi({resetPassword:async()=>{throw new ApiError(401,'Enlace vencido');}});const failure=await denied.handler(recoveryRequest('restablecer',{token:'expired.token',password:'synthetic phrase only'}));assert.equal(failure.status,401);assert.equal(failure.headers.get('set-cookie'),null);
+});
+test('Supabase recovery uses an exact application return URL and only the public key',async()=>{
+ let seen='';const transport=(async(url:RequestInfo|URL,init?:RequestInit)=>{seen=String(url);assert.equal(new Headers(init?.headers).get('apikey'),'fixture-anon');assert.equal(new Headers(init?.headers).get('authorization'),null);return new Response('{}');}) as typeof fetch;
+ const auth=supabaseAccess({SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-server'},transport);await auth.recover!('reader@example.invalid');assert.equal(new URL(seen).searchParams.get('redirect_to'),'https://gesti-n-sedimentos.jloteror.workers.dev/login');
+});
+test('Supabase reset rejects inactive or unassigned accounts before any password write',async()=>{
+ let writes=0,active=false,assigned=true;
+ const transport=(async(url:RequestInfo|URL,init?:RequestInit)=>{if(init?.method==='PUT')writes++;return new Response(JSON.stringify(String(url).includes('/auth/')?{id:'00000000-0000-0000-0000-000000000001'}:[{role:'consulta',active,can_export:false,reservoirs:assigned?['amani']:[]} ]));}) as typeof fetch;
+ const auth=supabaseAccess({SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-server'},transport);
+ await assert.rejects(()=>auth.resetPassword!('fixture.token','synthetic phrase only'));active=true;assigned=false;await assert.rejects(()=>auth.resetPassword!('fixture.token','synthetic phrase only'));assert.equal(writes,0);
 });

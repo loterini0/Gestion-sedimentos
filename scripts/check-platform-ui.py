@@ -36,6 +36,11 @@ def audit(page, name):
     (artifacts / 'accesibilidad-automatizada.json').write_text(json.dumps(audits, indent=2, ensure_ascii=False))
     assert not result['violations'], (name, result['violations'])
 
+def expand_layers(page):
+    menu = page.locator('.p-layer-menu')
+    if menu.get_attribute('open') is None:
+        menu.locator('summary').click()
+
 def api(route):
     url = urlparse(route.request.url)
     if url.path.endswith('/session'):
@@ -86,6 +91,35 @@ with sync_playwright() as playwright:
     expect(page.get_by_role('link', name='Saltar al contenido')).to_be_focused()
     page.keyboard.press('Enter')
     expect(page.get_by_role('main')).to_be_focused()
+    image_source = page.locator('.leaflet-image-layer').get_attribute('src')
+    page.get_by_role('group', name='Elegir mes de la serie').get_by_role('button').nth(1).click()
+    expect(page.get_by_label('Mes de la serie', exact=True)).to_have_value('2021-09-01')
+    expect(page.locator('.p-date-context')).to_contain_text('septiembre de 2021')
+    assert page.locator('.leaflet-image-layer').get_attribute('src') == image_source
+    expect(page.locator('.p-metrics')).to_contain_text('Sin dato válido')
+    page.get_by_label('Mes de la serie', exact=True).select_option('2021-11-01')
+    page.get_by_text('Cómo interpretar los indicadores', exact=True).click()
+    expect(page.locator('.p-explainer')).to_contain_text('No representa volumen de agua ni volumen de sedimentos.')
+    page.get_by_text('Ficha técnica y procedencia', exact=True).click()
+    expect(page.locator('.p-product-info')).to_contain_text('S2B_18NWM_20210806_1_L2A')
+    expect(page.locator('.p-product-info')).to_contain_text('No es la cobertura válida dentro del embalse.')
+    expect(page.locator('.p-product-info')).to_contain_text('Generación sintética')
+    audit(page, 'ficha-tecnica-y-guia')
+    page.screenshot(path=str(artifacts / 'ficha-tecnica-1366.png'), full_page=True)
+    page.get_by_text('Cómo interpretar los indicadores', exact=True).click()
+    page.get_by_text('Ficha técnica y procedencia', exact=True).click()
+    page.get_by_role('navigation').get_by_role('button', name='Evolución temporal', exact=True).click()
+    page.get_by_label('Variable', exact=True).select_option('area_agua')
+    page.get_by_label('Mes de la serie', exact=True).select_option('2021-08-01')
+    page.get_by_role('button', name='Copiar enlace de consulta', exact=True).click()
+    expect(page).to_have_url(re.compile(r'vista=series&variable=area_agua&mes=2021-08-01'))
+    page.reload()
+    expect(page.get_by_label('Variable', exact=True)).to_have_value('area_agua')
+    expect(page.get_by_label('Mes de la serie', exact=True)).to_have_value('2021-08-01')
+    page.get_by_label('Variable', exact=True).select_option('ndti_mediana')
+    page.get_by_label('Mes de la serie', exact=True).select_option('2021-11-01')
+    page.get_by_role('navigation').get_by_role('button', name='Visor geográfico', exact=True).click()
+    page.get_by_role('button', name='Copiar enlace de consulta', exact=True).click()
 
     # Same palette and saved preference across the portal's three sections.
     for mode in ['dark', 'light']:
@@ -182,6 +216,8 @@ with sync_playwright() as playwright:
     expect(image).to_be_visible()
     assert image.evaluate('(image) => image.complete && image.naturalWidth > 0')
     expect(fallback.locator('.leaflet-overlay-pane path').first).to_be_visible()
+    assert fallback.locator('.p-layer-menu').get_attribute('open') is None
+    expand_layers(fallback)
     fallback.locator('.j2-map-canvas').click(position={'x': 80, 'y': 230})
     expect(fallback.locator('.j2-map-coordinates')).to_contain_text('WGS 84')
     assert 'IBM Plex Mono' in fallback.locator('.j2-map-coordinates').evaluate('(el) => getComputedStyle(el).fontFamily')
@@ -303,6 +339,39 @@ with sync_playwright() as playwright:
     expect(unconfigured.get_by_role('button', name='Iniciar sesión', exact=True)).to_be_disabled()
     expect(unconfigured.get_by_role('status').filter(has_text='El acceso del equipo está en preparación.')).to_be_visible()
     audit(unconfigured, 'acceso-sin-configuracion')
+    # No real credentials or email delivery: test the deployed recovery shell with synthetic tokens.
+    recovering = browser.new_page(viewport={'width': 390, 'height': 900})
+    recovering.on('pageerror', lambda error: failures.append(str(error)))
+    recovering.route(origin + '/login', lambda route: route.fulfill(content_type='text/html', body=login_html()))
+    recovery_mode = {'status': 202}
+    def recover_api(route):
+        route.fulfill(status=recovery_mode['status'], json={'message':'Si la cuenta existe, recibirá un enlace.','error':'El servicio de correo no está disponible.'})
+    recovering.route(origin + '/api/v1/recuperacion', recover_api)
+    recovering.goto(origin + '/login')
+    recovering.get_by_text('Olvidé mi contraseña', exact=True).click()
+    recovering.get_by_label('Correo de recuperación', exact=True).fill('fixture@example.invalid')
+    recovering.get_by_role('button', name='Enviar enlace de recuperación').click()
+    expect(recovering.locator('#recovery-status')).to_contain_text('Si la cuenta existe')
+    recovery_mode['status'] = 503
+    recovering.get_by_role('button', name='Enviar enlace de recuperación').click()
+    expect(recovering.locator('#recovery-status')).to_contain_text('no está disponible')
+    audit(recovering, 'recuperacion-solicitud')
+    recovering.route(origin + '/api/v1/restablecer', lambda route: route.fulfill(json={'ok':True}))
+    recovering.goto(origin + '/login#access_token=synthetic.recovery.token&refresh_token=synthetic.refresh&type=recovery')
+    expect(recovering.get_by_role('heading', name='Restablecer contraseña')).to_be_visible()
+    assert recovering.evaluate('location.hash') == ''
+    assert recovering.evaluate("!JSON.stringify({...localStorage}).includes('synthetic.recovery.token')")
+    recovering.get_by_label('Nueva contraseña', exact=True).fill('synthetic fixture phrase')
+    recovering.get_by_label('Confirmar nueva contraseña', exact=True).fill('a different fixture phrase')
+    recovering.get_by_role('button', name='Guardar nueva contraseña').click()
+    expect(recovering.locator('#reset-status')).to_contain_text('no coinciden')
+    recovering.get_by_label('Confirmar nueva contraseña', exact=True).fill('synthetic fixture phrase')
+    audit(recovering, 'recuperacion-nueva-contrasena')
+    recovering.screenshot(path=str(artifacts / 'recuperacion-390.png'), full_page=True)
+    recovering.get_by_role('button', name='Guardar nueva contraseña').click()
+    expect(recovering.locator('.l-description')).to_contain_text('Contraseña actualizada')
+    expect(recovering.locator('#email')).to_be_focused()
+    expect(recovering.locator('#recovery-reset')).to_be_hidden()
     assert not failures, failures
     browser.close()
 print('PASS: acceso, error, desconexión, espera y éxito simulados; claro/oscuro persistente; reflujo, teclado, permisos y mapa ante 403; auditoría axe WCAG AA sin violaciones detectadas.')

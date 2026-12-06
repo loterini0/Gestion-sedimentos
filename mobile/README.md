@@ -1,29 +1,63 @@
-# Cliente Android
+# Aplicación Android · Flutter
 
-Flutter, separado de la web React. Ambos usan el contrato de diez campos y las cinco variables acordadas con Óscar.
+Cliente nativo de Gestión de sedimentos en embalses. Versión 0.2.0 de prueba para Android ARM64.
 
-La muestra incluye 20 registros ficticios, la imagen RGB observada de Amaní de agosto de 2021 y el contorno provisional de J2. La capa espacial NDTI sigue pendiente. El mapa de referencia en línea es opcional; los recursos de demostración están incluidos en la aplicación.
+## Qué permite
+
+- Catálogo general y búsqueda de embalses. Solo Amaní está publicado por ahora.
+- Muestra local sin cuenta ni conexión: imagen observada, contorno provisional y series sintéticas.
+- Catálogo público en línea y espacio del equipo con permisos por embalse.
+- Mapa RGB/contorno con controles de capas, opacidad, centrado y coordenadas. OpenStreetMap es opcional y requiere internet.
+- Evolución con vacíos de calidad, tabla, fuentes y unidades.
+- Modo claro/oscuro, tamaño de texto de 100 a 200 %, contraste de interfaz y movimiento reducido. Se respeta la escala mayor de Android; estos ajustes duran la sesión.
+- CSV autorizado, cuota del servidor y selector de guardado Android. No requiere permiso general de almacenamiento.
+
+## Qué servicio consume
+
+La API HTTPS de **https://gesti-n-sedimentos.jloteror.workers.dev**. La app no se conecta directamente a PostgreSQL ni incluye claves Supabase. Cloudflare valida las cuentas y permisos mediante Supabase. Los datos científicos todavía son de demostración; los productos reales siguen pendientes.
+
+El token se mantiene en memoria. Al reiniciar se requiere ingresar nuevamente. La sesión web y la de Android son independientes. Las respuestas privadas no se guardan para uso sin conexión.
+
+[Arquitectura y rutas](../docs/ARQUITECTURA.md) · [Contrato de integración](../docs/INTEGRACION_DATOS.md).
 
 ## Compilar
 
-Instale Flutter estable compatible con `pubspec.yaml`, Android SDK y Java. Luego, desde la raíz:
+Flutter 3.50.1, Android SDK, Java 17 y Python 3.12. Desde la raíz del repositorio:
 
 ```bash
+python -m pip install -r mobile/requirements-build.txt
 python3 mobile/build.py
 ```
 
-El script genera el proyecto Android en un directorio temporal, ejecuta análisis y pruebas y crea `mobile/build/gestion-sedimentos-demo.apk`. Es una APK optimizada para teléfonos **Android ARM64**, firmada con una **clave de pruebas** del proyecto generado. No es la versión con firma de producción. No hace falta generar manualmente el proyecto de Android. Se conserva `pubspec.lock` para fijar las dependencias de la compilación verificada.
+El script crea un proyecto Android temporal, copia el código y el puente Kotlin, convierte las fuentes IBM Plex ya incluidas en el repositorio, ejecuta análisis y pruebas y genera `mobile/build/gestion-sedimentos-demo.apk`. No es necesario generar manualmente otra carpeta Android.
 
-Para ejecutar solamente análisis y pruebas: `python3 mobile/build.py --test-only`.
+Para análisis y pruebas sin APK:
 
-La acción `Plataforma web y Android` hace las mismas comprobaciones y conserva la APK como artefacto privado durante 14 días. La existencia del workflow no certifica que la compilación haya terminado: revise su resultado.
+```bash
+python3 mobile/build.py --test-only
+```
 
-## Conectar al servicio real
+Para otro servicio compatible:
 
 ```bash
 python3 mobile/build.py --api-base-url https://ORIGEN-API-AUTORIZADO
 ```
 
-Configure primero las cuentas y la API siguiendo `j3/README.md`. El origen tiene que ser accesible desde Android con la autenticación de la aplicación; el inicio de sesión de ChatGPT del prototipo privado no sustituye ese acceso. No incluya tokens de servicio ni claves administrativas en la APK.
+Solo se configura el origen HTTPS. No se introducen credenciales ni claves de servicio en la compilación.
 
-La sesión se conserva en memoria y requiere iniciar sesión nuevamente al cerrar la aplicación. El acceso conectado consulta las series con el mismo control de permisos del servidor. El mapa de esta primera versión sigue usando la imagen y el contorno incluidos. La descarga móvil de archivos y la firma de producción están pendientes.
+## Archivos
+
+| Ruta | Responsabilidad |
+| --- | --- |
+| `lib/main.dart` | Navegación, catálogo, acceso y ajustes |
+| `lib/data.dart` | Contrato, API, selección, validación y sesión |
+| `lib/map_panel.dart` | Mapa y capas |
+| `lib/series_panel.dart` | Gráfica y tabla temporal |
+| `lib/theme.dart` | Paleta, tipografía y estilos técnicos |
+| `lib/export.dart`, `android/MainActivity.kt` | Guardado CSV mediante documentos Android |
+| `test` | Datos, API simulada, geometría y componentes |
+| `assets` | Muestra local de Amaní |
+
+Las fuentes se generan durante la compilación desde `public/fonts/`, con su licencia SIL OFL; no se descargan al iniciar la aplicación.
+
+La acción **Plataforma web y Android** conserva APK, lockfile y capturas durante 14 días. La APK usa firma de pruebas; para distribución institucional faltan una firma estable y pruebas de instalación/actualización en dispositivos. Si una prueba anterior tiene otra firma, es necesario desinstalarla antes de instalar esta.

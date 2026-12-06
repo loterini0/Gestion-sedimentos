@@ -1,3 +1,5 @@
+> Referencia de una etapa anterior. Para el estado y operación actuales consulte [la documentación vigente](../docs/README.md) y [el despliegue Cloudflare](../deploy/cloudflare/README.md). La base existente no debe reinicializarse.
+
 # Crear el proyecto de acceso y datos
 
 Estado al 5 de diciembre de 2026: proyecto `gestion-sedimentos` creado y estructura inicial aplicada. Proyecto: `ovvgvwknkvxypmafpygs`. API: https://ovvgvwknkvxypmafpygs.supabase.co. Cuentas de la aplicación y alojamiento externo pendientes.

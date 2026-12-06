@@ -17,8 +17,10 @@ Future<void> fonts()async{
 Future<void> capture(WidgetTester tester,String name)async{
   if(!const bool.fromEnvironment('CAPTURE_UI'))return;
   final boundary=tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('review-frame')));
-  final image=await boundary.toImage(pixelRatio:1);final data=await image.toByteData(format:ui.ImageByteFormat.png);image.dispose();
-  await tester.runAsync(()async{final directory=Directory('build/review')..createSync(recursive:true);File('${directory.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());});
+  await tester.runAsync(()async{
+    final image=await boundary.toImage(pixelRatio:1);final data=await image.toByteData(format:ui.ImageByteFormat.png);image.dispose();
+    final directory=Directory('build/review')..createSync(recursive:true);File('${directory.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+  });
 }
 void main(){
   testWidgets('offline public catalog, map, gaps, provenance and themes remain usable',(tester)async{

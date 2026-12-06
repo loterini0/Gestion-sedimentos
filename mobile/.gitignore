@@ -4,3 +4,6 @@
 *.jks
 *.keystore
 key.properties
+
+# Fonts are converted from public/fonts in the temporary build.
+assets/fonts/*.ttf

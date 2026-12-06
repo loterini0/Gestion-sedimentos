@@ -1,3 +1,5 @@
+> Referencia de una etapa anterior. Para el estado y operación actuales consulte [la documentación vigente](../docs/README.md) y [el despliegue Cloudflare](../deploy/cloudflare/README.md). La base existente no debe reinicializarse.
+
 # Plataforma web y Android: primer incremento
 
 La web de desarrollo está en `/plataforma`; el visor J2 sigue en `/`.

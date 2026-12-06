@@ -10,6 +10,7 @@ const variables = <String, (String, String)>{
   'razon_b04_b03': ('Razón B04/B03', 'adimensional'),
   'b04_mediana': ('B04 mediana', 'adimensional'),
 };
+String searchLabel(String value)=>value.toLowerCase().replaceAll('á','a').replaceAll('é','e').replaceAll('í','i').replaceAll('ó','o').replaceAll('ú','u').replaceAll('ü','u');
 final reservoirIdPattern = RegExp(r'^[a-z0-9_-]+$');
 class Observation {
   final String reservoir, date, variable, unit, type, source, quality, version;

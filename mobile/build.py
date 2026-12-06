@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
     tree.write(manifest, encoding='utf-8', xml_declaration=True)
     run(['flutter', 'pub', 'get'])
     run(['flutter', 'analyze', '--no-fatal-infos'])
-    run(['flutter', 'test', '--dart-define=CAPTURE_UI=true'])
+    run(['flutter', 'test', '--dart-define=CAPTURE_UI=true', '--timeout', '90s', '--reporter', 'expanded'])
     if not args.test_only:
         # Optimize the trial APK for current ARM64 phones. The generated template
         # uses the Android debug signing key; production signing is a separate step.

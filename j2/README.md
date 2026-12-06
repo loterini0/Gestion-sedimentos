@@ -1,3 +1,5 @@
+> Referencia de una etapa anterior. Para el estado y operación actuales consulte [la documentación vigente](../docs/README.md) y [el despliegue Cloudflare](../deploy/cloudflare/README.md). La base existente no debe reinicializarse.
+
 # Entregable J2 de Amaní
 
 Este paquete prepara el diseño funcional y las pruebas de lectura geoespacial del plan individual de Juan Manuel Lotero Rojo, HERMES 64400. La vista de trabajo está en `/`.

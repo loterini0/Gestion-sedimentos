@@ -1,43 +1,26 @@
-# Plataforma de gestión de sedimentos
+# Estado de la plataforma
 
-Estado comprobado el 5 de diciembre de 2026. La plataforma se presenta por su propósito institucional; J2 y J3 identifican entregas y carpetas técnicas, sin aparecer como secciones del producto.
+Actualizado: 6 de diciembre de 2026.
 
-## Qué está listo
+La documentación vigente está organizada en [docs](../docs/README.md). El código validado de entrega se reúne en `main`; el repositorio permanece privado.
 
-- Web React con visor, indicadores, evolución temporal y procedencia. Demostración identificada; no hay resultados definitivos del procesamiento.
-- Cliente Flutter Android con la misma muestra y contrato de diez campos. La imagen y el contorno están incluidos como ejemplo.
-- API preparada con permisos de consulta, investigador y administrador, exportación autorizada, cuotas y auditoría.
-- Supabase `gestion-sedimentos` (`ovvgvwknkvxypmafpygs`): estructura inicial aplicada el 5 de diciembre, migración `20261205142337_initialize_private_sedimentos_platform`.
-- Seis tablas protegidas con RLS, sin acceso directo para clientes, y bucket `sedimentos-originales` privado. El único registro de catálogo describe Amaní; series, capas y cuentas siguen vacías.
+## Implementado
 
-La base contiene perfiles, cuotas, auditoría, embalses, observaciones y referencias a capas. `j3/supabase/001_access.sql` es la fuente de la inicialización **ya aplicada**; no repetirla sobre el proyecto existente. `verify_access.sql` comprueba permisos, calidad, unidades, duplicados y cuotas con escrituras que se revierten.
+- Web institucional alojada en Cloudflare: portada y muestras públicas, catálogo para varios embalses y espacio privado del equipo.
+- Autenticación y perfiles autorizados con Supabase; permisos por embalse, cuotas y auditoría del servidor.
+- Cliente Flutter 0.2.0 con catálogo, muestra local, consulta de API, sesión nativa en memoria, mapas, series y guardado CSV según permisos.
+- Modos claro/oscuro, controles de lectura y contraste de interfaz. Las imágenes científicas no se filtran ni se invierten.
+- Pruebas de contratos y acceso; comprobaciones de navegador y Flutter en Actions. Las evidencias de un commit válido se conservan en sus artefactos.
 
-## Qué sigue pendiente
+La única muestra es Amaní: RGB Sentinel-2 del 6 de agosto de 2021, contorno provisional y 20 observaciones sintéticas. No son productos definitivos del procesamiento.
 
-1. Configurar Supabase Auth para cuentas invitadas, cerrar las altas abiertas y crear los perfiles autorizados. La cuenta del panel de Supabase no es una cuenta de usuario de la aplicación.
-2. Autorizar la cuenta Cloudflare, configurar secretos de servidor y desplegar web y API con la protección de sesión activa.
-3. Probar sesiones y revocación reales, permisos por embalse, cuotas y URLs directas. La aplicación de demostración todavía usa su paquete sintético, no las tablas científicas.
-4. Recibir productos de Óscar, validar/importar series y metadatos, y conectar los lectores a la base y al almacenamiento. Luego incorporar COG, polígonos mensuales y leyendas de turbidez.
-5. Conectar Flutter al origen HTTPS definitivo, probar teléfono físico y lector de pantalla, y preparar firma Android de producción.
+## Pendiente
 
-No se ha hecho un despliegue externo ni publicado un visor anónimo.
+1. Productos de Óscar e integración del lector del servidor con las tablas y almacenamiento científicos.
+2. Ráster NDTI, leyenda y servicio/adaptador COG autorizado; polígonos e imágenes mensuales.
+3. Consola para administrar usuarios y publicar productos; remitente SMTP para recuperación de todo el equipo.
+4. Firma Android de producción, revisión TalkBack y pruebas físicas de actualización, descargas y redes.
 
-## Criterios de diseño y aceptación
+La base de datos tiene un esquema inicial aplicado. No repetir `j3/supabase/001_access.sql` sobre la instancia existente. Los roles y las tablas no equivalen a una consola de administración ya implementada.
 
-Objetivo de accesibilidad: WCAG 2.2 AA. Es un objetivo de validación, no una certificación. Referencia: https://www.w3.org/WAI/WCAG22/quickref/
-
-- Navegación estable: visor, evolución y datos; ninguna etiqueta de entregable académico en pantalla.
-- Encabezados y regiones semánticas, salto al contenido, foco visible y cambio de sección anunciado mediante el foco del título.
-- Controles de 44 px cuando son diseñados por la aplicación; contraste y estados comprensibles sin depender solo del color.
-- Reflujo a 320 px; tablas y mapa conservan su desplazamiento propio. Probar zoom, teclado, lector de pantalla y tamaño de texto Android antes de aceptar.
-- Gráfica acompañada de tabla accesible; se conservan fechas sin valores válidos. Fuente, fecha, unidad, calidad y versión deben mantenerse al integrar datos reales.
-- Mapa en carga diferida; imagen de visualización comprimida y procesamiento científico fuera de la navegación. Medir LCP/INP/CLS y latencia con usuarios y red reales tras el despliegue; no afirmar tiempos a partir del build.
-- Pruebas del navegador: `scripts/check-platform-ui.py` usa exclusivamente sesiones y datos sintéticos en localhost. No añade rutas ni bypass al producto.
-
-## Revisión de Supabase
-
-Las pruebas transaccionales pasaron y no dejaron registros de prueba. Los revisores de seguridad, desempeño y salud completaron sus comprobaciones sin avisos críticos ni advertencias. Quedaron avisos informativos esperados: tablas RLS sin políticas cliente (se accede por la API de servidor) e índices sin uso por ausencia de datos.
-
-Referencias: https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy y https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index
-
-Los planes gratuitos sirven para validar dentro de sus cuotas. Supabase puede pausar proyectos con poca actividad: https://supabase.com/docs/guides/platform/free-project-pausing. Revisar capacidad y mantenimiento antes de comprometer operación institucional permanente.
+Objetivo de accesibilidad: WCAG 2.2 AA. Las comprobaciones automáticas no son certificación. Los indicadores NDTI/B04-B03 siguen siendo relativos sin calibrar.

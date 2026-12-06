@@ -121,7 +121,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
     ]));
   }
   List<Widget> catalogView(DemoPackage data){
-    final filtered=catalog.where((r)=>'${r.name} ${r.region}'.toLowerCase().contains(search.toLowerCase())).toList();
+    final filtered=catalog.where((r)=>searchLabel('${r.name} ${r.region}').contains(searchLabel(search))).toList();
     return [const Text('Observación de embalses',style:TextStyle(fontSize:28,fontWeight:FontWeight.w600,height:1.2)),const SizedBox(height:12),
       const Text('Seleccione un embalse para explorar sus imágenes e indicadores con contexto espacial y temporal.',style:TextStyle(fontSize:14,height:1.7)),const SizedBox(height:20),
       TextField(decoration:const InputDecoration(labelText:'Buscar embalse',hintText:'Nombre o región',prefixIcon:Icon(Icons.search)),onChanged:(v)=>setState(()=>search=v)),const SizedBox(height:12),

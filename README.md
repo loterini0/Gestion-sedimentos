@@ -1,52 +1,62 @@
 # Gestión de sedimentos en embalses
 
-Innovación en el Uso de Imágenes Satelitales y Simulación Numérica para la Gestión de Sedimentos en Represas de Colombia.
+Plataforma de investigación de la Universidad Nacional de Colombia, Sede Manizales, para consultar imágenes satelitales, contornos de agua e indicadores temporales de varios embalses.
 
-Universidad Nacional de Colombia, Sede Manizales. Plataforma de investigación para consultar imágenes satelitales, indicadores relativos y series temporales de embalses.
+**Web:** https://gesti-n-sedimentos.jloteror.workers.dev/ · **Código de entrega:** rama `main`.
 
-[Estado y criterios de la plataforma](deploy/ESTADO_Y_CRITERIOS.md). La interfaz institucional está en `/plataforma`; las entregas académicas se conservan como documentación técnica.
+## Qué contiene
 
-[Repositorio privado del proyecto](https://github.com/loterini0/Gesti-n-sedimentos)
+- Web institucional con catálogo público, visor, series y espacio privado del equipo.
+- Aplicación Android en Flutter con muestra local, catálogo del servicio, acceso autorizado y exportación CSV según permisos.
+- API en Cloudflare Workers. Supabase valida identidad, permisos, cuotas y auditoría.
 
-## Ejecutar
+Amaní es la única muestra disponible. La imagen Sentinel-2 del 6 de agosto de 2021 es observada, el contorno es provisional y las series son ficticias. Los productos de Óscar siguen pendientes. NDTI y B04/B03 son indicadores relativos sin calibrar; no expresan mg/L, NTU ni cantidad de sedimentos.
 
-Necesitas Node.js 22.13 o superior y npm.
+## Ejecutar la web
+
+Node.js 24 y npm:
 
 ```bash
-npm run install:ci
+npm ci
 npm run dev
 ```
 
-Abre la dirección indicada en la terminal y entra en `/plataforma`. La raíz conserva el prototipo académico anterior; el despliegue externo usa únicamente el portal institucional.
+Abra la URL local que indique Wrangler. La consulta pública funciona sin Supabase. El acceso privado requiere las variables de servidor descritas en [despliegue](deploy/cloudflare/README.md).
 
-Imagen real de Sentinel-2, contorno provisional y serie ficticia identificada. Las cinco variables y sus unidades están acordadas; los productos definitivos del procesamiento siguen pendientes.
+```bash
+npm run build
+npm run deploy:external
+```
 
-Requisitos, arquitectura, contrato, informe y guion de exposición: `j2/`. Datos de prueba: `public/j2-data/`.
+El último comando despliega en su cuenta de Cloudflare; requiere acceso autorizado. El sitio funciona fuera de ChatGPT.
+
+## Android
+
+[Instalación, compilación y servicios de Flutter](mobile/README.md). La acción **Plataforma web y Android** genera una APK ARM64 de prueba y capturas de revisión. Los artefactos privados duran 14 días; descargue la APK para conservar la entrega. La firma de producción sigue pendiente.
+
+## Organización
+
+| Carpeta | Contenido |
+| --- | --- |
+| `app/plataforma`, `components/j3` | Interfaz web del equipo |
+| `lib/platform` | Contratos, API, permisos y páginas públicas |
+| `mobile` | Aplicación Flutter, pruebas y puente Android |
+| `deploy/cloudflare` | Worker y configuración del alojamiento actual |
+| `public` | Fuentes y datos de demostración seleccionados |
+| `j3/supabase` | Esquema y comprobaciones de la base de datos |
+| `docs` | Arquitectura, integración y guía de entrega actuales |
+| `j2`, `api`, `j3/worker` | Evidencias y referencias de etapas anteriores |
+
+Los nombres J2/J3 se conservan para trazabilidad técnica; no son apartados del producto. Las referencias anteriores no sustituyen el despliegue de `deploy/cloudflare`.
 
 ## Validar
 
 ```bash
-node --experimental-strip-types scripts/validate-j2.mjs
-node node_modules/typescript/bin/tsc --noEmit
+npm test
+npx tsc --noEmit --project tsconfig.external.json
 npm run build
 ```
 
-## Catálogo temporal
+La integración continua también prueba la web en navegador, accesibilidad automática y Flutter. Estas comprobaciones no equivalen a certificación de accesibilidad ni reemplazan las pruebas en teléfonos físicos.
 
-El visor permite elegir entre tres imágenes reales de Amaní y filtrar por nubosidad de escena. Cada fecha tiene sus archivos y metadatos. La serie de ejemplo es independiente y no hay resultados del modelo asociados.
-
-La web consume `/api/catalogo`. El contrato y la referencia Python para la futura integración con Google Cloud están en `j2/docs/catalogo_api.md` y `api/`. La conexión institucional aún no está activa.
-
-Comprobar catálogo y recursos: `node --experimental-strip-types scripts/validate-catalog.mjs`.
-
-## Desarrollo web y Android
-
-**Alojamiento de entrega fuera de ChatGPT:** [configuración Cloudflare y Supabase](deploy/cloudflare/README.md). El sitio de ChatGPT es únicamente el prototipo de revisión. El despliegue externo requiere cuentas autorizadas y mantiene los datos detrás de inicio de sesión.
-
-La nueva vista está en `/plataforma`. Usa cinco variables y datos de demostración identificados. La estructura privada de Supabase está creada; faltan las cuentas de la aplicación, el despliegue externo y la integración científica.
-
-- [Estado, API y configuración](j3/README.md)
-- [Cliente Flutter y APK de prueba](mobile/README.md)
-- [Crear el proyecto Supabase](j3/CONFIGURAR_SUPABASE.md)
-
-Pruebas de datos y permisos: `node --experimental-strip-types --test scripts/test-platform.mts`.
+[Guía de entrega](docs/ENTREGA.md) · [Arquitectura y servicios](docs/ARQUITECTURA.md) · [Integración con Óscar](docs/INTEGRACION_DATOS.md).

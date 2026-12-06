@@ -21,7 +21,8 @@ if not shutil.which('flutter'):
 with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
     project = pathlib.Path(directory) / 'gestion_sedimentos'
     def run(command):
-        subprocess.run(command, cwd=project, check=True)
+        print('Ejecutando: ' + ' '.join(command), flush=True)
+        subprocess.run(command, cwd=project, check=True, timeout=180 if command[:2] == ['flutter', 'test'] else 1200)
     subprocess.run(['flutter', 'create', '--platforms=android', '--org', 'co.edu.unal.sedimentos',
                     '--project-name', 'gestion_sedimentos', '--no-pub', str(project)], check=True)
     # Replace generated example source/tests; all authored files live in mobile/.
@@ -51,7 +52,8 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
     tree.write(manifest, encoding='utf-8', xml_declaration=True)
     run(['flutter', 'pub', 'get'])
     run(['flutter', 'analyze', '--no-fatal-infos'])
-    run(['flutter', 'test', '--dart-define=CAPTURE_UI=true', '--timeout', '90s', '--reporter', 'expanded'])
+    run(['flutter', 'test', 'test/data_test.dart', 'test/api_test.dart', '--timeout', '60s', '--reporter', 'expanded'])
+    run(['flutter', 'test', 'test/widget_test.dart', '--dart-define=CAPTURE_UI=true', '--timeout', '60s', '--reporter', 'expanded'])
     if not args.test_only:
         # Optimize the trial APK for current ARM64 phones. The generated template
         # uses the Android debug signing key; production signing is a separate step.

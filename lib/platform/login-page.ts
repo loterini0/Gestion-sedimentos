@@ -60,7 +60,7 @@ const loginCss=`
 :root[data-a-large=true] .l-password button{position:static;width:100%;min-height:44px;border:1px solid var(--p-control);border-radius:4px}
 `;
 
-export function loginHtml(configured:boolean) { return `<!doctype html>
+export function loginHtml(configured:boolean,returnSearch='') { return `<!doctype html>
 <html lang="es" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Acceso · Gestión de sedimentos</title><script>${APPEARANCE_SCRIPT}</script><style>${APPEARANCE_CSS}${loginCss}</style></head>
 <body class="login-page"><a class="a-skip" href="#acceso">Saltar al inicio de sesión</a>
 <header class="l-header"><div class="l-brand"><span class="l-logo">${layers}</span><span>Gestión de sedimentos<small>UNAL Sede Manizales</small></span></div><button id="theme" class="a-theme" type="button" aria-label="Activar modo oscuro"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Modo oscuro</span></button>${READING_PANEL_HTML}</header>
@@ -95,7 +95,7 @@ ${configured?RECOVERY_HTML:''}<details class="l-assistance"><summary>Ayuda para 
   try{
    const response=await fetch('/api/v1/login',{method:'POST',credentials:'same-origin',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value.trim(),password:password.value})});
    const data=await response.json().catch(()=>null);if(!response.ok)throw Error(data&&data.error||'No se pudo iniciar sesión. Inténtelo de nuevo.');
-   password.value='';status.textContent='Acceso verificado. Abriendo la plataforma…';location.replace('/plataforma');
+   password.value='';status.textContent='Acceso verificado. Abriendo la plataforma…';location.replace(${JSON.stringify('/plataforma'+returnSearch).replaceAll('<','\\u003c')});
   }catch(e){error.textContent=e.name==='AbortError'?'La conexión tardó demasiado. Vuelva a intentarlo.':e instanceof TypeError?'No se pudo conectar. Revise su conexión a internet e inténtelo de nuevo.':e.message;status.textContent='';error.focus();}
   finally{clearTimeout(timer);submit.disabled=false;submit.querySelector('span').textContent='Iniciar sesión';form.removeAttribute('aria-busy');}
  });

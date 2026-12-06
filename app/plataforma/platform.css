@@ -118,6 +118,8 @@
 .p-sidebar-heading .a-access-trigger{padding:9px;flex-shrink:0}
 .p-sidebar-heading .a-access-trigger span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .p-sidebar-heading .p-brand{min-width:0;flex:1}
+:root[data-a-large=true] .p-sidebar-heading{flex-wrap:wrap}
+:root[data-a-large=true] .p-sidebar-heading .p-brand{flex-basis:100%}
 .p-availability{display:flex;align-items:center;gap:14px;padding:6px 0;overflow-x:auto;scrollbar-width:thin}
 .p-availability>span{font-size:.75rem;color:var(--p-muted);flex-shrink:0}
 .p-availability>div{display:flex;gap:6px}

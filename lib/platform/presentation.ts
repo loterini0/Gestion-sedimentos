@@ -18,3 +18,9 @@ export function readConsultation(search:string,dates:string[]){
 export function consultationSearch(tab:string,variable:Variable,date:string){
   return '?'+new URLSearchParams({vista:['map','series','data'].includes(tab)?tab:'map',variable,mes:date}).toString();
 }
+export function safeConsultationSearch(search:string,dates:string[]){
+  const q=new URLSearchParams(search);
+  if(!['vista','variable','mes'].some(k=>q.has(k)))return '';
+  const view=readConsultation(search,dates);
+  return consultationSearch(view.tab,view.variable,view.date);
+}

@@ -79,3 +79,10 @@ test('reading zoom is bounded and rounded without allowing non-finite CSS values
 test('reading preference storage excludes arbitrary fields and preserves explicit choices',()=>{
  assert.deepEqual(normalizeReadingPreferences({scale:150,contrast:true,spacing:true,links:false,motion:true,email:'do-not-store',password:'do-not-store'}),{scale:150,contrast:true,spacing:true,links:false,motion:true});
 });
+
+test('private consultation preserves permitted filters through login without accepting redirect targets',async()=>{
+ const app=setup(null);const response=await app.handler(req('/plataforma?vista=series&variable=area_agua&mes=2021-08-01&next=https://evil.invalid&token=private'));
+ const location=response.headers.get('location')!;assert.ok(location.startsWith('/login?vista=series&variable=area_agua'));assert.ok(!location.includes('evil'));assert.ok(!location.includes('token'));
+ const html=await(await app.handler(req(location))).text();assert.ok(html.includes('location.replace("/plataforma?vista=series&variable=area_agua'));
+ assert.ok(!html.includes('https://evil.invalid'));for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))assert.doesNotThrow(()=>new Script(match[1]));
+});

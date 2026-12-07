@@ -1,6 +1,6 @@
 # Administración del equipo
 
-La plataforma no tiene registro público. Un visitante puede ver la muestra publicada; los resultados privados y las descargas requieren una cuenta autorizada. El administrador gestiona el equipo desde la web, también en una pantalla de celular. Android utiliza las mismas cuentas y permisos.
+La plataforma no tiene registro público. Las altas abiertas y los accesos anónimos de Supabase están desactivados. Un visitante puede ver la muestra publicada; los resultados privados y las descargas requieren una cuenta autorizada. El administrador gestiona el equipo desde la web, también en una pantalla de celular. Android utiliza las mismas cuentas y permisos.
 
 ## Crear una cuenta
 

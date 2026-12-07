@@ -1,6 +1,6 @@
 # Guía de entrega de la plataforma
 
-Fecha: 6 de diciembre de 2026. Consulte los resultados de Actions del commit entregado; no confunda una compilación iniciada con una APK terminada.
+Fecha: 7 de diciembre de 2026. Consulte los resultados de Actions del commit entregado; no confunda una compilación iniciada con una APK terminada.
 
 ## Elementos para entregar
 
@@ -20,6 +20,7 @@ El repositorio permanece privado. Compartir su acceso con el destinatario de la 
 4. Mostrar los ajustes de accesibilidad y la vista en celular.
 5. Entrar con una cuenta autorizada para mostrar el catálogo privado y CSV solo si tiene permiso.
 6. Abrir Android: catálogo, muestra local, visor, serie, datos y acceso del equipo. El guardado CSV usa el selector de documentos del teléfono.
+7. Como administrador, abrir **Administración** para mostrar usuarios, roles y embalses. Crear cuentas reales solo para personas autorizadas. Para la entrega basta explicar o mostrar el flujo sin compartir enlaces personales en una exposición.
 
 ## Límites que deben declararse
 
@@ -27,7 +28,7 @@ El repositorio permanece privado. Compartir su acceso con el destinatario de la 
 - Faltan los productos de Óscar y la integración del lector científico con base de datos/almacenamiento.
 - La capa NDTI y su leyenda no están disponibles; no hay estimaciones calibradas de concentración de sedimentos.
 - La APK está firmada para pruebas. La firma de producción y la publicación en una tienda no forman parte de esta versión.
-- La consola de administración/publicación y el remitente SMTP general siguen pendientes.
+- La administración de usuarios está disponible en la web: [guía de uso](ADMINISTRACION.md). La publicación de productos científicos y el remitente SMTP para recuperación automática siguen pendientes. Las nuevas cuentas se activan con un enlace que comparte manualmente el administrador.
 - La accesibilidad automática y las pruebas de componentes no certifican WCAG ni reemplazan TalkBack, redes reales y dispositivos físicos.
 
 ## Instalación Android

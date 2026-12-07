@@ -9,6 +9,7 @@ Plataforma de investigación de la Universidad Nacional de Colombia, Sede Maniza
 - Web institucional con catálogo público, visor, series y espacio privado del equipo.
 - Aplicación Android en Flutter con muestra local, catálogo del servicio, acceso autorizado y exportación CSV según permisos.
 - API en Cloudflare Workers. Supabase valida identidad, permisos, cuotas y auditoría.
+- Panel web de administración para crear cuentas por enlace de activación, asignar embalses y revocar permisos, sin registro público.
 
 Amaní es la única muestra disponible. La imagen Sentinel-2 del 6 de agosto de 2021 es observada, el contorno es provisional y las series son ficticias. Los productos de Óscar siguen pendientes. NDTI y B04/B03 son indicadores relativos sin calibrar; no expresan mg/L, NTU ni cantidad de sedimentos.
 
@@ -59,4 +60,4 @@ npm run build
 
 La integración continua también prueba la web en navegador, accesibilidad automática y Flutter. Estas comprobaciones no equivalen a certificación de accesibilidad ni reemplazan las pruebas en teléfonos físicos.
 
-[Guía de entrega](docs/ENTREGA.md) · [Arquitectura y servicios](docs/ARQUITECTURA.md) · [Integración con Óscar](docs/INTEGRACION_DATOS.md).
+[Guía de entrega](docs/ENTREGA.md) · [Administración del equipo](docs/ADMINISTRACION.md) · [Arquitectura y servicios](docs/ARQUITECTURA.md) · [Integración con Óscar](docs/INTEGRACION_DATOS.md).

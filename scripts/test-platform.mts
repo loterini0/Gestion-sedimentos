@@ -7,6 +7,8 @@ import { createPlatformApi, ApiError, type ApiDependencies } from '../lib/platfo
 import { consultationSearch, monthAvailability, readConsultation } from '../lib/platform/presentation.ts';
 import { chooseReservoir, safeManifestPath } from '../lib/platform/reservoir-selection.ts';
 import { supabaseAccess } from '../lib/platform/supabase.ts';
+import { supabaseAdministration } from '../lib/platform/supabase-admin.ts';
+import type { TeamAdministration, TeamProfile, Membership } from '../lib/platform/admin.ts';
 const fixture=JSON.parse(await readFile(new URL('../public/platform-demo/amani.json',import.meta.url),'utf8'));
 const observations=parseObservations(fixture.observations);
 test('web and Flutter use exactly the same fixture',async()=>assert.equal(await readFile(new URL('../mobile/assets/amani.json',import.meta.url),'utf8'),await readFile(new URL('../public/platform-demo/amani.json',import.meta.url),'utf8')));
@@ -145,4 +147,89 @@ test('spatial manifest paths cannot send session credentials to remote origins o
 });
 test('consultation links retain the selected reservoir without allowing malformed identifiers',()=>{
  assert.match(consultationSearch('series','area_agua','2021-08-01','second'),/embalse=second/);assert.ok(!consultationSearch('series','area_agua','2021-08-01','../second').includes('embalse='));
+});
+
+// No real accounts, passwords, generated links or email are used by these fixtures.
+const admin:Principal={...reader,id:'00000000-0000-0000-0000-000000000001',role:'administrador'};
+const targetId='00000000-0000-0000-0000-000000000002';
+const member:Membership={role:'consulta',active:false,can_export:false,reservoirs:['amani'],revision:1,activation_blocked:false};
+const pending:TeamProfile={...member,user_id:targetId,email:'fixture@example.invalid',activation_pending:true};
+function adminApi(actor:Principal|null=admin,quota=true,overrides:Partial<TeamAdministration>={}){
+ const calls:string[]=[];
+ const administration:TeamAdministration={list:async()=>{calls.push('list');return{items:[pending],has_more:false};},create:async()=>{calls.push('create');return{profile:pending,activation_link:'https://fixture.invalid/activation'};},update:async()=>{calls.push('update');return pending;},link:async()=>{calls.push('link');return{activation_link:'https://fixture.invalid/activation'};},...overrides};
+ return {calls,handler:createPlatformApi({authenticate:async()=>{if(!actor)throw new ApiError(401,'Inicie sesión');return actor;},login:async()=>({access_token:'fixture',expires_in:60}),consume:async()=>quota,audit:async()=>{},configured:true,observations:[],reservoirs:[fixture.reservoir],layers:()=>[],administration})};
+}
+const adminRequest=(path='',method='GET',body?:unknown,origin?:string)=>req('admin/usuarios'+path,{method,headers:{'Content-Type':'application/json',...(origin?{Origin:origin}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+test('admin API denies anonymous, reader, investigator and inactive administrator before adapter calls',async()=>{
+ for(const actor of [null,reader,{...reader,role:'investigador' as const},{...admin,active:false}]){
+  const app=adminApi(actor);for(const request of [adminRequest(),adminRequest('','POST',{...member,email:pending.email,role:'administrador',confirm_admin:true})]){
+   const r=await app.handler(request);assert.equal(r.status,actor?403:401);assert.ok(!(await r.text()).includes('activation_link'));
+  }assert.deepEqual(app.calls,[]);
+ }
+});
+test('admin list and pending creation are private and expose no session credentials',async()=>{
+ const app=adminApi();const list=await app.handler(adminRequest());assert.equal(list.status,200);assert.equal(list.headers.get('cache-control'),'private, no-store');
+ const data=await list.json() as {actor_id:string;reservoirs:unknown[]};assert.equal(data.actor_id,admin.id);assert.equal(data.reservoirs.length,1);
+ const created=await app.handler(adminRequest('','POST',{...member,email:'FIXTURE@example.invalid'}));assert.equal(created.status,201);assert.equal(created.headers.get('set-cookie'),null);assert.deepEqual(app.calls,['list','create']);
+});
+test('admin validates grants, activation state, admin confirmation and malformed JSON before account creation',async()=>{
+ for(const body of [null,[],{...member,email:'bad'},{...member,email:pending.email,active:true},{...member,email:pending.email,role:'administrador'},{...member,email:pending.email,can_export:true},{...member,email:pending.email,reservoirs:[]},{...member,email:pending.email,reservoirs:['amani','amani']},{...member,email:pending.email,reservoirs:['other']},{...member,email:pending.email,activation_blocked:true}]){
+  const app=adminApi();assert.equal((await app.handler(adminRequest('','POST',body))).status,400,JSON.stringify(body));assert.deepEqual(app.calls,[]);
+ }
+});
+test('admin self-protection, revision conflict, quotas and same-origin apply before mutation',async()=>{
+ const app=adminApi();assert.equal((await app.handler(adminRequest('/'+admin.id,'PATCH',member))).status,409);assert.equal((await app.handler(adminRequest('/bad-id','PATCH',member))).status,404);assert.equal((await app.handler(adminRequest('','POST',{...member,email:pending.email},'https://other.invalid'))).status,403);assert.deepEqual(app.calls,[]);
+ assert.equal((await app.handler(adminRequest('?pagina=-1'))).status,400);
+ assert.equal((await adminApi(admin,false).handler(adminRequest('/'+targetId+'/enlace','POST',{}))).status,429);
+ const conflict=adminApi(admin,true,{update:async()=>{throw new ApiError(409,'El registro cambió');}});assert.equal((await conflict.handler(adminRequest('/'+targetId,'PATCH',member))).status,409);
+ assert.equal((await app.handler(adminRequest('/'+targetId,'PATCH',{...member,revision:0}))).status,400);
+});
+const mockConfig={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_ANON_KEY:'synthetic-anon',SUPABASE_SERVICE_ROLE_KEY:'synthetic-server'};
+const returnUrl='https://gesti-n-sedimentos.jloteror.workers.dev/login';
+const fakeLink=(type:string)=>mockConfig.SUPABASE_URL+'/auth/v1/verify?token=synthetic&type='+type+'&redirect_to='+encodeURIComponent(returnUrl);
+test('admin creates Auth invite without mail and saves an inactive membership only on the server',async()=>{
+ const calls:{path:string;body:Record<string,unknown>}[]=[];
+ const transport=(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const url=new URL(String(input)),body=init?.body?JSON.parse(String(init.body)):{};calls.push({path:url.pathname,body});assert.equal(new Headers(init?.headers).get('apikey'),'synthetic-server');
+  if(url.pathname==='/auth/v1/admin/generate_link'){assert.equal(url.searchParams.get('redirect_to'),returnUrl);return Response.json({id:targetId,email:pending.email,verification_type:'invite',action_link:fakeLink('invite')});}
+  if(url.pathname==='/rest/v1/rpc/platform_admin_save_profile')return Response.json(pending);
+  return Response.json([]);
+ }) as typeof fetch;
+ const result=await supabaseAdministration(mockConfig,transport).create(admin,pending.email!,member);
+ assert.equal(result.activation_link,fakeLink('invite'));assert.deepEqual(calls.map(c=>c.path),['/rest/v1/platform_profiles','/auth/v1/admin/generate_link','/rest/v1/rpc/platform_admin_save_profile']);assert.deepEqual(calls[1].body,{type:'invite',email:pending.email});assert.equal(calls[2].body.p_active,false);assert.equal(calls[2].body.p_actor,admin.id);assert.equal(calls[2].body.p_create,true);assert.ok(!JSON.stringify(calls).includes('password'));
+});
+test('admin rejects foreign redirect links and existing members before granting access',async()=>{
+ let saved=0;
+ const transport=(async(input:RequestInfo|URL)=>{const path=new URL(String(input)).pathname;if(path.includes('/rpc/'))saved++;return Response.json(path.includes('generate_link')?{id:targetId,email:pending.email,verification_type:'invite',action_link:'https://evil.invalid/link'}:[]);}) as typeof fetch;
+ await assert.rejects(()=>supabaseAdministration(mockConfig,transport).create(admin,pending.email!,member),(e:unknown)=>e instanceof ApiError&&e.status===502);assert.equal(saved,0);
+ let generated=0;const exists=(async(input:RequestInfo|URL)=>{if(String(input).includes('generate_link'))generated++;return Response.json([{user_id:targetId}]);}) as typeof fetch;
+ await assert.rejects(()=>supabaseAdministration(mockConfig,exists).create(admin,pending.email!,member),(e:unknown)=>e instanceof ApiError&&e.status===409);assert.equal(generated,0);
+});
+test('only enabled pending members get regenerated activation links, never active members',async()=>{
+ for(const profile of [{...pending,active:true},{...pending,activation_blocked:true},{...pending,activation_pending:false},{...pending,reservoirs:['other']}]){
+  let generated=0;const transport=(async(input:RequestInfo|URL)=>{if(String(input).includes('generate_link'))generated++;return Response.json([profile]);}) as typeof fetch;
+  await assert.rejects(()=>supabaseAdministration(mockConfig,transport).link(admin,targetId),(e:unknown)=>e instanceof ApiError&&e.status===409);assert.equal(generated,0);
+ }
+});
+test('an Auth identity without project membership can resume setup without duplicate accounts or mail',async()=>{
+ const types:string[]=[];let saved=0;
+ const transport=(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const path=new URL(String(input)).pathname;
+  if(path.includes('generate_link')){const type=JSON.parse(String(init?.body)).type;types.push(type);if(type==='invite')return Response.json({msg:'Email already registered'},{status:422});return Response.json({id:targetId,email:pending.email,verification_type:type,action_link:fakeLink(type)});}
+  if(path.includes('/rpc/')){saved++;return Response.json(pending);}return Response.json([]);
+ }) as typeof fetch;
+ const result=await supabaseAdministration(mockConfig,transport).create(admin,pending.email!,member);assert.equal(result.profile.active,false);assert.deepEqual(types,['invite','recovery']);assert.equal(saved,1);
+});
+test('pending activation checks identity, audits, changes password as its user, then atomically activates',async()=>{
+ const calls:string[]=[];let blocked=false,revisionConflict=false;
+ const transport=(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const path=new URL(String(input)).pathname;calls.push((init?.method??'GET')+' '+path);
+  if(path==='/rest/v1/platform_profiles')return Response.json([{...pending,activation_blocked:blocked}]);
+  if(path==='/rest/v1/platform_audit'){assert.equal(JSON.parse(String(init?.body)).reservoir,'');return new Response(null,{status:201});}
+  if(path==='/rest/v1/rpc/platform_complete_activation'){assert.deepEqual(JSON.parse(String(init?.body)),{p_user:targetId,p_revision:1});return revisionConflict?Response.json({message:'ADMIN_CONFLICT'},{status:400}):Response.json(true);}
+  assert.equal(new Headers(init?.headers).get('authorization'),'Bearer synthetic.user.token');assert.equal(new Headers(init?.headers).get('apikey'),'synthetic-anon');return Response.json({id:targetId});
+ }) as typeof fetch;
+ const adapter=supabaseAccess(mockConfig,transport);await adapter.resetPassword!('synthetic.user.token','synthetic fixture phrase');assert.deepEqual(calls,['GET /auth/v1/user','GET /rest/v1/platform_profiles','POST /rest/v1/platform_audit','PUT /auth/v1/user','POST /rest/v1/rpc/platform_complete_activation']);
+ calls.length=0;blocked=true;await assert.rejects(()=>adapter.resetPassword!('synthetic.user.token','synthetic fixture phrase'),(e:unknown)=>e instanceof ApiError&&e.status===403);assert.ok(!calls.some(p=>p.startsWith('PUT')||p.includes('/rpc/')));
+ calls.length=0;blocked=false;revisionConflict=true;await assert.rejects(()=>adapter.resetPassword!('synthetic.user.token','synthetic fixture phrase'),(e:unknown)=>e instanceof ApiError&&e.status===409);
 });

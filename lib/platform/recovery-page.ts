@@ -4,13 +4,13 @@ export const RECOVERY_HTML=`<details class="l-assistance" id="recovery-help"><su
 
 export const RECOVERY_SCRIPT=`(()=>{
  const request=document.getElementById('recovery-request'),email=document.getElementById('recovery-email'),requestStatus=document.getElementById('recovery-status'),reset=document.getElementById('recovery-reset'),password=document.getElementById('reset-password'),confirm=document.getElementById('reset-confirm'),status=document.getElementById('reset-status'),login=document.getElementById('login'),help=document.getElementById('recovery-help'),title=document.getElementById('access-title'),description=document.querySelector('.l-description');
- let token=null;
+ let token=null,activation=false;
  function inspectRecoveryLink(){
  const params=new URLSearchParams(location.hash.slice(1));
  if(params.has('access_token')||params.has('refresh_token')||params.has('error'))history.replaceState(null,'',location.pathname+location.search);
- if(params.get('type')==='recovery'&&/^[a-zA-Z0-9._-]{1,8192}$/.test(params.get('access_token')||'')){
-  token=params.get('access_token');login.hidden=true;help.hidden=true;reset.hidden=false;title.textContent='Restablecer contraseña';description.textContent='Complete la recuperación con el enlace recibido por correo.';password.focus();
- }else if(params.has('error')||params.get('type')==='recovery'){
+ if(['recovery','invite'].includes(params.get('type'))&&/^[a-zA-Z0-9._-]{1,8192}$/.test(params.get('access_token')||'')){
+  token=params.get('access_token');activation=params.get('type')==='invite';login.hidden=true;help.hidden=true;reset.hidden=false;title.textContent=activation?'Activar cuenta':'Restablecer contraseña';description.textContent=activation?'Defina su contraseña para activar la cuenta autorizada por el proyecto.':'Defina una nueva contraseña con el enlace autorizado.';password.focus();
+ }else if(params.has('error')||['recovery','invite'].includes(params.get('type'))){
   help.open=true;requestStatus.textContent='El enlace no es válido o ha vencido. Solicite uno nuevo.';
  }
  }
@@ -36,7 +36,7 @@ export const RECOVERY_SCRIPT=`(()=>{
   if(invalid){invalid.setAttribute('aria-invalid','true');status.textContent=invalid===password?'Use entre 12 y 128 caracteres.':'Las contraseñas no coinciden.';invalid.focus();return;}
   if(!token){status.textContent='Solicite un enlace de recuperación nuevo.';return;}
   button.disabled=true;status.textContent='Actualizando contraseña…';
-  try{await post('/api/v1/restablecer',{token,password:password.value});token=null;reset.reset();reset.hidden=true;login.hidden=false;help.hidden=false;help.open=false;requestStatus.textContent='';title.textContent='Acceso del equipo';description.textContent='Contraseña actualizada. Inicie sesión con su nueva contraseña.';document.getElementById('email').focus();}
+  try{await post('/api/v1/restablecer',{token,password:password.value});token=null;reset.reset();reset.hidden=true;login.hidden=false;help.hidden=false;help.open=false;requestStatus.textContent='';title.textContent='Acceso del equipo';description.textContent=activation?'Cuenta activada. Inicie sesión con su correo y contraseña.':'Contraseña actualizada. Inicie sesión con su nueva contraseña.';document.getElementById('email').focus();}
   catch(error){status.textContent=message(error);}finally{button.disabled=false;}
  });
 })();`;

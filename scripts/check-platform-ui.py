@@ -76,6 +76,7 @@ with sync_playwright() as playwright:
     page.route('https://tile.openstreetmap.org/**', serve_tile)
     page.goto(origin + '/plataforma')
     expect(page.get_by_text('consulta@example.invalid · consulta')).to_be_visible()
+    expect(page.get_by_role('button', name='Administración', exact=True)).to_have_count(0)
     expect(page.get_by_role('heading', name='Visor geográfico', exact=True, level=1)).to_be_visible()
     expect(page.get_by_role('checkbox', name='Imagen RGB', exact=True)).to_be_checked()
     expect(page.locator('.leaflet-tile-loaded').first).to_be_visible()
@@ -498,6 +499,104 @@ with sync_playwright() as playwright:
     expect(recovering.locator('.l-description')).to_contain_text('Contraseña actualizada')
     expect(recovering.locator('#email')).to_be_focused()
     expect(recovering.locator('#recovery-reset')).to_be_hidden()
+    recovering.goto(origin + '/login#access_token=synthetic.invite.token&refresh_token=synthetic.refresh&type=invite')
+    expect(recovering.get_by_role('heading', name='Activar cuenta', exact=True)).to_be_visible()
+    assert recovering.evaluate('location.hash') == ''
+    assert recovering.evaluate("!JSON.stringify({...localStorage}).includes('synthetic.invite.token')")
+    recovering.get_by_label('Nueva contraseña', exact=True).fill('synthetic activation phrase')
+    recovering.get_by_label('Confirmar nueva contraseña', exact=True).fill('synthetic activation phrase')
+    audit(recovering, 'activacion-cuenta')
+    recovering.get_by_role('button', name='Guardar nueva contraseña').click()
+    expect(recovering.locator('.l-description')).to_contain_text('Cuenta activada')
+
+    # Administration uses fixture-only identities and never contacts live Auth or sends mail.
+    team = browser.new_page(viewport={'width':1366,'height':900})
+    team.on('pageerror', lambda error: failures.append(str(error)))
+    team.route('https://tile.openstreetmap.org/**',serve_tile)
+    owner_id='00000000-0000-0000-0000-000000000001'
+    pending_id='00000000-0000-0000-0000-000000000002'
+    team_rows=[{'user_id':owner_id,'email':'admin@example.invalid','role':'administrador','active':True,'can_export':False,'reservoirs':['amani'],'activation_pending':False,'activation_blocked':False,'revision':1}, {'user_id':pending_id,'email':'pendiente@example.invalid','role':'consulta','active':False,'can_export':False,'reservoirs':['amani'],'activation_pending':True,'activation_blocked':False,'revision':1}]
+    admin_mode={'conflict':False}
+    admin_writes=[]
+    def team_api(route):
+        request=route.request;url=urlparse(request.url)
+        if url.path.endswith('/session'):
+            route.fulfill(json={'user':{'id':owner_id,'email':'admin@example.invalid','role':'administrador','active':True,'can_export':True,'reservoirs':['amani']}})
+        elif '/admin/usuarios' in url.path:
+            if request.method=='GET':
+                route.fulfill(json={'items':team_rows,'has_more':False,'actor_id':owner_id,'reservoirs':[{'id':'amani','name':'Amaní'}]})
+                return
+            value=request.post_data_json;admin_writes.append((request.method,url.path,value))
+            if request.method=='PATCH':
+                if admin_mode['conflict']:
+                    route.fulfill(status=409,json={'error':'El registro cambió. Actualice la lista antes de guardar.'});return
+                row=next(r for r in team_rows if url.path.endswith(r['user_id']))
+                assert value['revision']==row['revision']
+                row.update({k:value[k] for k in ['role','active','can_export','reservoirs','activation_blocked']});row['revision']+=1
+                route.fulfill(json={'profile':row})
+            elif url.path.endswith('/enlace'):
+                route.fulfill(json={'activation_link':'https://fixture.invalid/synthetic-activation'})
+            else:
+                assert 'password' not in value
+                row={**value,'user_id':'00000000-0000-0000-0000-000000000003','activation_pending':True,'revision':1}
+                team_rows.append(row);route.fulfill(status=201,json={'profile':row,'activation_link':'https://fixture.invalid/synthetic-activation'})
+        else:api(route)
+    team.route(origin+'/api/v1/**',team_api)
+    team.goto(origin+'/plataforma')
+    team.get_by_role('button',name='Administración',exact=True).click()
+    expect(team.get_by_role('heading',name='Administración del equipo',exact=True)).to_be_visible()
+    expect(team.get_by_role('button',name='Editar permisos de admin@example.invalid',exact=True)).to_be_disabled()
+    expect(team.get_by_label('Embalse',exact=True)).to_be_hidden()
+    for theme in ['light','dark']:
+        if team.locator('html').get_attribute('data-theme')!=theme:
+            team.get_by_role('button',name='Activar modo claro' if theme=='light' else 'Activar modo oscuro',exact=True).click()
+        for width in [320,390,768,1366]:
+            team.set_viewport_size({'width':width,'height':900})
+            assert team.evaluate('document.documentElement.scrollWidth <= innerWidth'),(theme,width,'admin overflow')
+            team.screenshot(path=str(artifacts/f'administracion-{width}-{theme}.png'),full_page=True)
+        audit(team,'administracion-'+theme)
+    team.get_by_role('button',name='Crear usuario',exact=True).click()
+    expect(team.get_by_role('heading',name='Nueva cuenta del equipo',exact=True)).to_be_focused()
+    team.get_by_label('Correo del usuario',exact=True).fill('nuevo@example.invalid')
+    team.get_by_label('Rol',exact=True).select_option('investigador')
+    team.get_by_role('checkbox',name='Amaní',exact=True).check()
+    team.get_by_role('checkbox',name='Permitir descarga CSV con cuota diaria',exact=True).check()
+    audit(team,'administracion-nueva-cuenta')
+    team.get_by_role('button',name='Crear cuenta y obtener enlace',exact=True).click()
+    expect(team.get_by_label('Enlace para copiar',exact=True)).to_have_value('https://fixture.invalid/synthetic-activation')
+    expect(team.get_by_role('row').filter(has_text='nuevo@example.invalid')).to_contain_text('Pendiente de activación')
+    assert not admin_writes[-1][2]['active']
+    team.get_by_role('button',name='Copiar enlace de activación',exact=True).click()
+    expect(team.locator('.p-admin-message')).to_contain_text(re.compile('Enlace copiado|Seleccione el enlace'))
+    audit(team,'administracion-enlace')
+    team.screenshot(path=str(artifacts/'administracion-enlace-1366.png'),full_page=True)
+    team.get_by_role('button',name='Ocultar enlace',exact=True).click()
+    expect(team.get_by_label('Enlace para copiar',exact=True)).to_have_count(0)
+    team.get_by_role('button',name='Editar permisos de nuevo@example.invalid',exact=True).click()
+    team.get_by_role('checkbox',name='Permitir que esta persona active su cuenta con el enlace',exact=True).uncheck()
+    team.get_by_role('button',name='Guardar permisos',exact=True).click()
+    expect(team.get_by_role('row').filter(has_text='nuevo@example.invalid')).to_contain_text('Activación bloqueada')
+    expect(team.get_by_role('button',name='Generar nuevo enlace para nuevo@example.invalid',exact=True)).to_have_count(0)
+    team.get_by_role('button',name='Generar nuevo enlace para pendiente@example.invalid',exact=True).click()
+    expect(team.get_by_label('Enlace para copiar',exact=True)).to_be_visible()
+    team.get_by_role('button',name='Editar permisos de pendiente@example.invalid',exact=True).click()
+    team.get_by_label('Rol',exact=True).select_option('administrador')
+    expect(team.get_by_role('checkbox',name='Confirmo que esta persona podrá administrar las cuentas del equipo',exact=True)).not_to_be_checked()
+    team.get_by_role('checkbox',name='Confirmo que esta persona podrá administrar las cuentas del equipo',exact=True).check()
+    admin_mode['conflict']=True
+    team.get_by_role('button',name='Guardar permisos',exact=True).click()
+    expect(team.get_by_role('alert')).to_contain_text('El registro cambió')
+    expect(team.get_by_role('alert')).to_be_focused()
+    audit(team,'administracion-conflicto')
+    team.get_by_role('button',name='Abrir opciones de accesibilidad',exact=True).click()
+    admin_panel=team.get_by_role('dialog',name='Opciones de accesibilidad')
+    admin_panel.get_by_role('slider',name='Tamaño del texto').press('End')
+    team.keyboard.press('Escape')
+    team.set_viewport_size({'width':320,'height':900})
+    assert team.evaluate('document.documentElement.scrollWidth <= innerWidth'),'admin 200% overflow'
+    audit(team,'administracion-200-320')
+    team.screenshot(path=str(artifacts/'administracion-200-320.png'),full_page=True)
+    assert not any('/auth/v1/' in path for _,path,_ in admin_writes)
     assert not failures, failures
     browser.close()
 print('PASS: acceso, error, desconexión, espera y éxito simulados; claro/oscuro persistente; reflujo, teclado, permisos y mapa ante 403; auditoría axe WCAG AA sin violaciones detectadas.')

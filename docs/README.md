@@ -8,5 +8,6 @@ Documentación vigente de la web y la aplicación Android. La rama `main` reúne
 4. [Cliente Android](../mobile/README.md): APK, compilación y límites.
 5. [Despliegue](../deploy/cloudflare/README.md): configuración del alojamiento.
 6. [Diseño y accesibilidad](../deploy/DISENO_Y_ACCESIBILIDAD.md): criterios y comprobaciones de la web.
+7. [Administración del equipo](ADMINISTRACION.md): altas por enlace, permisos y desactivación sin registro público.
 
 `j2/` conserva los documentos y archivos de la segunda entrega. `j3/supabase/` conserva el esquema de acceso. `api/` y `j3/worker/` son referencias anteriores; el Worker que se despliega actualmente es `deploy/cloudflare/worker.ts`.

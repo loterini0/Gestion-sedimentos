@@ -38,3 +38,14 @@ Extraer la APK del ZIP privado e instalarla en un teléfono ARM64. La firma de l
 ## Mantenimiento
 
 Trabajar sobre ramas y revisar cambios antes de integrarlos a `main`. No subir contraseñas, tokens, archivos de entorno ni claves de firma. Mantener paquetes separados por embalse y documentar fuentes, calidad y versiones. Los planes de alojamiento deben revisarse antes de asumir continuidad institucional o capacidad ilimitada.
+
+## Versión comprobada y APK
+
+Integración a `main`: `3036b9e651b4569427ed8e0213cf9c5c917936e3` (PR #1). La versión Android fue compilada desde `f117c9bc72626dc35a9f3416b5ffb99319d382c6`, incluido en esa integración; los cambios posteriores previos a integrar solo excluyen archivos generados del control de versiones.
+
+- [APK y capturas de Flutter, descarga privada](https://github.com/loterini0/Gestion-sedimentos/actions/runs/47677245145/artifacts/15998369700).
+- APK SHA-256: `b328a9fde3897a352e02f949d0753b322ca15aa4a20296a288435bc783545392`.
+- 12 pruebas Flutter superadas, análisis sin errores y APK ARM64 compilada.
+- 74 pruebas de contrato y acceso, TypeScript y build externo superados. [Comprobación web y artefacto de navegador](https://github.com/loterini0/Gestion-sedimentos/actions/runs/47676572750).
+
+El enlace al artefacto Android requiere acceso al repositorio privado y vence el 20 de diciembre de 2026. Su contenido debe descargarse para conservar la entrega. La firma es de pruebas; falta validación de esta nueva versión en teléfono físico.

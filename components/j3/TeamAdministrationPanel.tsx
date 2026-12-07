@@ -15,10 +15,11 @@ export default function TeamAdministrationPanel(){
   const [data,setData]=useState<TeamList|null>(null),[page,setPage]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
   const [error,setError]=useState(''),[message,setMessage]=useState(''),[link,setLink]=useState(''),[linkEmail,setLinkEmail]=useState('');
   const [editing,setEditing]=useState<TeamProfile|null>(null),[opened,setOpened]=useState(false),[draft,setDraft]=useState<Draft>(empty);
-  const title=useRef<HTMLHeadingElement>(null),alert=useRef<HTMLParagraphElement>(null);
+  const title=useRef<HTMLHeadingElement>(null),alert=useRef<HTMLParagraphElement>(null),activation=useRef<HTMLTextAreaElement>(null),listTitle=useRef<HTMLHeadingElement>(null);
   const load=useCallback(async()=>{setLoading(true);try{setData(await request<TeamList>('?pagina='+page));}catch(e){setError(e instanceof Error?e.message:'Servicio no disponible.');}finally{setLoading(false);}},[page]);
   useEffect(()=>{void load();},[load]);
   useEffect(()=>{if(error)alert.current?.focus();},[error]);
+  useEffect(()=>{if(link)activation.current?.focus();},[link]);
   function open(profile:TeamProfile|null){
     setError('');setMessage('');setLink('');setEditing(profile);setDraft(profile?{email:profile.email??'',role:profile.role,active:profile.active,can_export:profile.can_export,reservoirs:profile.reservoirs,activation_blocked:profile.activation_blocked,confirm_admin:false}:empty());setOpened(true);
     requestAnimationFrame(()=>{title.current?.focus();title.current?.scrollIntoView({block:'nearest'});});
@@ -32,7 +33,7 @@ export default function TeamAdministrationPanel(){
       const payload={...draft,active:editing&&!editing.activation_pending?draft.active:false,can_export:draft.role==='investigador'&&draft.can_export,revision:editing?.revision??0};
       if(editing){await request('/'+editing.user_id,'PATCH',payload);setMessage('Permisos actualizados. Se aplican en la siguiente consulta, también en Android.');}
       else{const result=await request<{activation_link:string}>('','POST',payload);setLink(result.activation_link);setLinkEmail(draft.email);setMessage('Cuenta creada. Copie el enlace y compártalo únicamente con su titular.');}
-      setOpened(false);setEditing(null);await load();
+      setOpened(false);setEditing(null);await load();if(editing)listTitle.current?.focus();
     }catch(e){setError(e instanceof Error?e.message:'No se pudo guardar. Actualice la lista.');}
     finally{setBusy(false);}
   }
@@ -47,7 +48,7 @@ export default function TeamAdministrationPanel(){
     <ol className="p-admin-steps"><li><strong>1. Crear cuenta</strong><span>Correo, rol y embalses.</span></li><li><strong>2. Compartir enlace</strong><span>Solo con la persona autorizada.</span></li><li><strong>3. Definir contraseña</strong><span>La persona activa su cuenta y entra en web o Android.</span></li></ol>
     {error&&<p ref={alert} role="alert" tabIndex={-1} className="p-error">{error}</p>}
     <p className="p-admin-message" role="status" aria-live="polite">{message}</p>
-    {link&&<section className="p-admin-link" aria-label="Enlace de activación"><h3>Enlace para {linkEmail}</h3><p>Es personal, de un solo uso y puede vencer. No se envió ningún correo automático. Si caduca, use «Nuevo enlace» en la lista.</p><label htmlFor="activation-link">Enlace para copiar</label><textarea id="activation-link" readOnly value={link} rows={3} autoComplete="off" spellCheck={false}/><div><button type="button" onClick={copy}>Copiar enlace de activación</button><button type="button" onClick={()=>setLink('')}>Ocultar enlace</button></div></section>}
+    {link&&<section className="p-admin-link" aria-label="Enlace de activación"><h3>Enlace para {linkEmail}</h3><p>Es personal, de un solo uso y puede vencer. No se envió ningún correo automático. Si caduca, use «Nuevo enlace» en la lista.</p><label htmlFor="activation-link">Enlace para copiar</label><textarea ref={activation} id="activation-link" readOnly value={link} rows={3} autoComplete="off" spellCheck={false}/><div><button type="button" onClick={copy}>Copiar enlace de activación</button><button type="button" onClick={()=>setLink('')}>Ocultar enlace</button></div></section>}
     {opened&&<form className="p-admin-form" onSubmit={save}>
       <h3 ref={title} tabIndex={-1}>{editing?'Editar permisos':'Nueva cuenta del equipo'}</h3>
       <div className="p-admin-fields"><label>Correo del usuario<input type="email" autoComplete="off" inputMode="email" required maxLength={254} disabled={!!editing||busy} value={draft.email} onChange={e=>setDraft({...draft,email:e.target.value})}/></label><label>Rol<select aria-label="Rol" value={draft.role} disabled={busy} onChange={e=>setDraft({...draft,role:e.target.value as Role,can_export:false,confirm_admin:false})}><option value="consulta">Consulta</option><option value="investigador">Investigador</option><option value="administrador">Administrador</option></select></label></div>
@@ -59,7 +60,7 @@ export default function TeamAdministrationPanel(){
       {!editing&&<p className="p-admin-help">La cuenta quedará pendiente hasta que la persona defina su contraseña. No necesita escribir ni conocer esa contraseña.</p>}
       <div className="p-admin-form-actions"><button type="submit" className="p-primary" disabled={busy}>{busy?'Guardando…':editing?'Guardar permisos':'Crear cuenta y obtener enlace'}</button><button type="button" disabled={busy} onClick={()=>setOpened(false)}>Cancelar</button></div>
     </form>}
-    <div className="p-admin-list-heading"><h3>Usuarios del proyecto</h3><button type="button" onClick={()=>{setError('');void load();}} disabled={loading||busy}>Actualizar lista</button></div>
+    <div className="p-admin-list-heading"><h3 ref={listTitle} tabIndex={-1}>Usuarios del proyecto</h3><button type="button" onClick={()=>{setError('');void load();}} disabled={loading||busy}>Actualizar lista</button></div>
     {loading?<p role="status">Cargando usuarios…</p>:<>
       <div className="p-table-wrap" tabIndex={0} role="region" aria-label="Usuarios y permisos del equipo"><table><caption className="p-sr-only">Cuentas del proyecto, estado, rol, embalses y acciones autorizadas.</caption><thead><tr><th scope="col">Correo</th><th scope="col">Estado</th><th scope="col">Rol</th><th scope="col">Embalses</th><th scope="col">Acciones</th></tr></thead><tbody>{data?.items.map(p=><tr key={p.user_id}><td>{p.email??'Correo no disponible'}{p.user_id===data.actor_id&&<small className="p-admin-help">Su cuenta · protegida</small>}</td><td><span className={'p-quality p-quality-'+(p.active?'valido':p.activation_pending&&!p.activation_blocked?'parcial':'no_valido')}>{p.active?'Activa':p.activation_pending?p.activation_blocked?'Activación bloqueada':'Pendiente de activación':'Inactiva'}</span></td><td>{p.role}<small className="p-admin-help">{p.role==='administrador'||p.role==='investigador'&&p.can_export?'CSV autorizado':'Solo consulta'}</small></td><td>{p.reservoirs.map(id=>data.reservoirs.find(r=>r.id===id)?.name??id).join(', ')}</td><td><div className="p-admin-row-actions"><button type="button" disabled={busy||p.user_id===data.actor_id} onClick={()=>open(p)} aria-label={'Editar permisos de '+p.email}>Editar permisos</button>{p.activation_pending&&!p.activation_blocked&&<button type="button" disabled={busy} onClick={()=>newLink(p)} aria-label={'Generar nuevo enlace para '+p.email}>Nuevo enlace</button>}</div></td></tr>)}</tbody></table></div>
       {!data?.items.length&&<p>No hay cuentas en esta página.</p>}

@@ -564,6 +564,7 @@ with sync_playwright() as playwright:
     audit(team,'administracion-nueva-cuenta')
     team.get_by_role('button',name='Crear cuenta y obtener enlace',exact=True).click()
     expect(team.get_by_label('Enlace para copiar',exact=True)).to_have_value('https://fixture.invalid/synthetic-activation')
+    expect(team.get_by_label('Enlace para copiar',exact=True)).to_be_focused()
     expect(team.get_by_role('row').filter(has_text='nuevo@example.invalid')).to_contain_text('Pendiente de activación')
     assert not admin_writes[-1][2]['active']
     team.get_by_role('button',name='Copiar enlace de activación',exact=True).click()

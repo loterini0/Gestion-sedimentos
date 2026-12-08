@@ -47,3 +47,20 @@ En la web, la sesión utiliza una cookie segura HttpOnly. En Android, el token s
 La API actual sirve series sintéticas desde el registro de demostración y archivos empaquetados con el despliegue. Aunque el esquema de Supabase contempla observaciones, capas y almacenamiento privado, el lector científico definitivo todavía no está conectado a esas tablas ni al bucket. Recibir e importar los productos no basta: también debe cambiarse el adaptador del servidor y validarse la correspondencia por embalse, fecha y versión.
 
 Los resultados privados recibidos se mantienen solo en memoria en Android; no existe caché privada para trabajar sin conexión. El catálogo público nunca devuelve el inventario privado ni sus archivos originales.
+
+## Recepción y lectura de productos mensuales
+
+```mermaid
+flowchart TD
+    A[Productos de procesamiento] --> B[Preparador Python]
+    B --> C[Carga administrada]
+    C --> D[Bucket privado]
+    C --> E[Entregas y versiones]
+    E --> F[API con permisos]
+    D --> F
+    F --> G[Web y Flutter]
+```
+
+El preparador valida formatos y genera vistas georreferenciadas ligeras; no ejecuta el modelo ni calibra índices. La recepción conserva borradores y requiere habilitación explícita para el equipo. La API consulta solo versiones activas y vuelve a verificar cuentas, embalses y cuotas. El catálogo de demostración público se mantiene independiente y no incorpora los productos privados automáticamente.
+
+Los detalles de carga, validación y almacenamiento se describen en [recepción](RECEPCION_PRODUCTOS.md) y [API de productos](API_PRODUCTOS.md).

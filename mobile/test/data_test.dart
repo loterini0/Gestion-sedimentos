@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_sedimentos/data.dart';
+import 'package:gestion_sedimentos/series_panel.dart';
 
 void main() {
   final fixture = jsonDecode(File('assets/amani.json').readAsStringSync()) as Map<String,dynamic>;
@@ -24,4 +25,10 @@ void main() {
     final row = Map<String,dynamic>.from((fixture['observations'] as List).first as Map);
     expect(() => Observation.fromJson({...row, 'variable':'ndti_mediana', 'unidad':'mg/L'}), throwsFormatException);
   });
+  test('missing calendar months remain gaps without synthetic observations',(){
+    final first=Observation.fromJson({'embalse':'fixture','fecha':'2021-08-01','variable':'area_agua','valor':1,'unidad':'km²','tipo_dato':'demo','fuente':'Fixture','calidad':'valido','cobertura_pct':90,'version':'test-1'});
+    final last=Observation.fromJson({'embalse':'fixture','fecha':'2021-11-01','variable':'area_agua','valor':2,'unidad':'km²','tipo_dato':'demo','fuente':'Fixture','calidad':'valido','cobertura_pct':90,'version':'test-1'});
+    final points=calendarPoints([last,first]);expect(points.length,4);expect(points[1].row,null);expect(points[2].row,null);expect(points.last.row,last);
+  });
+
 }

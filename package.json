@@ -1,6 +1,6 @@
 {
   "name": "gestion-sedimentos",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
@@ -18,7 +18,8 @@
     "build:prototype": "node scripts/run-framework.mjs build",
     "start:prototype": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0",
     "dev:external": "npm run build:external && wrangler dev --config deploy/cloudflare/wrangler.jsonc",
-    "test": "node --experimental-strip-types --test scripts/test-platform.mts scripts/test-external-host.mts"
+    "test": "node --experimental-strip-types --test scripts/test-platform.mts scripts/test-external-host.mts scripts/test-science.mts",
+    "recepcion:preparar": "python scripts/preparar_entrega.py"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

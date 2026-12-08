@@ -520,7 +520,9 @@ with sync_playwright() as playwright:
     admin_writes=[]
     def team_api(route):
         request=route.request;url=urlparse(request.url)
-        if url.path.endswith('/session'):
+        if url.path.startswith('/api/v1/admin/entregas'):
+            route.fulfill(json={'items':[],'reservoirs':[]})
+        elif url.path.endswith('/session'):
             route.fulfill(json={'user':{'id':owner_id,'email':'admin@example.invalid','role':'administrador','active':True,'can_export':True,'reservoirs':['amani']}})
         elif '/admin/usuarios' in url.path:
             if request.method=='GET':

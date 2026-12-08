@@ -78,4 +78,29 @@ void main(){
     expect(()=>parseBoundary({'features':[{'geometry':{'type':'Polygon','coordinates':[[[0,0],[1,0],[1,1]]]}}]}),throwsFormatException);
     expect(()=>DemoPackage({...fixture,'observations':[row('other')]}),throwsFormatException);
   });
+  test('scientific monthly products never borrow a demo image or polygon when none was delivered',()async{
+    final seen=<String>[];var foreign=false;
+    const id='00000000-0000-0000-0000-000000000002';
+    final reservoir=Reservoir.fromJson({'id':'amani','name':'Amaní','region':'Caldas'});
+    final delivery=MonthlyDelivery.fromJson({'id':id,'periodo':'2021-08-01','version':'fixture-1','tipo_dato':'demo'});
+    final api=ApiClient(baseUrl:'https://fixture.example.invalid',client:MockClient((r)async{
+      seen.add(r.url.path);
+      if(r.url.path.endsWith('/login'))return json({'access_token':'synthetic.token'});
+      if(r.url.path.endsWith('/session'))return json({'user':{'reservoirs':['amani'],'can_export':true}});
+      expect(r.headers['Authorization'],'Bearer synthetic.token');
+      if(r.url.path.endsWith('/entregas'))return json({'items':[{'id':id,'periodo':'2021-08-01','version':'fixture-1','tipo_dato':'demo'}]});
+      if(r.url.path.endsWith('/paquete'))return json({'id':id,'reservoir':fixture['reservoir'],'periodo':'2021-08-01','version':'demo-1.0','source':'Pruebas sintéticas','products':foreign?[{'key':'rgb_vista','producto':'rgb','calidad':'valido','bounds':fixture['image']['bounds'],'url':'https://outside.invalid/rgb.png'}]:[],'boundary':null,'observations':fixture['observations']});
+      if(r.url.path.endsWith('/series'))return json({'items':fixture['observations']});
+      if(r.url.path.endsWith('/exportar'))return http.Response('embalse,fecha\namani,2021-08-01',200,headers:{'content-type':'text/csv'});
+      return json({'error':'Unexpected fixture request'},status:404);
+    }));
+    await api.login('fixture@example.invalid','synthetic');
+    expect((await api.scientificDeliveries(reservoir)).single.period,'2021-08-01');
+    final package=await api.scientificPackage(reservoir,delivery);
+    expect(package.processing,true);expect(package.bounds,isEmpty);expect(package.hasImage,false);expect(package.json['boundary'],null);expect(package.imageBytes,null);expect(seen.any((p)=>p.contains('/muestra/')||p.endsWith('.jpg')),false);
+    await api.exportCsv('amani','area_agua',scientific:true);expect(seen.last,'/api/v1/procesamiento/exportar');
+    foreign=true;await expectLater(api.scientificPackage(reservoir,delivery),throwsFormatException);expect(seen.any((p)=>p.contains('outside')),false);
+    api.dispose();
+  });
+
 }

@@ -24,7 +24,7 @@ class Observation {
         quality = json['calidad'] as String, version = json['version'] as String,
         coverage = (json['cobertura_pct'] as num).toDouble(), rawValue = (json['valor'] as num?)?.toDouble() {
     final parsed = DateTime.tryParse(date);
-    if (!reservoirIdPattern.hasMatch(reservoir) || parsed == null || parsed.toIso8601String().substring(0,10) != date ||
+    if (!reservoirIdPattern.hasMatch(reservoir) || parsed == null || parsed.year<1 || parsed.year>9999 || parsed.toIso8601String().substring(0,10) != date ||
         !variables.containsKey(variable) || variables[variable]!.$2 != unit ||
         !['valido','parcial','no_valido'].contains(quality) || !['observado','simulado','demo'].contains(type) ||
         !coverage.isFinite || coverage < 0 || coverage > 100 || source.isEmpty || version.isEmpty || (quality == 'valido' && rawValue == null)) {
@@ -74,18 +74,34 @@ class DemoPackage {
     if(observations.any((r)=>r.reservoir!=id))throw const FormatException('Las series no corresponden al embalse seleccionado.');
     if(observations.map((r)=>'${r.variable}/${r.date}').toSet().length!=observations.length)throw const FormatException('Hay registros duplicados.');
     final b=bounds;
-    if(b.length!=4||b.any((v)=>!v.isFinite)||b[0]>=b[2]||b[1]>=b[3]||b[0]<-180||b[2]>180||b[1]<-90||b[3]>90)throw const FormatException('Extensión geográfica inválida.');
+    if(!(processing&&b.isEmpty)&&(b.length!=4||b.any((v)=>!v.isFinite)||b[0]>=b[2]||b[1]>=b[3]||b[0]<-180||b[2]>180||b[1]<-90||b[3]>90))throw const FormatException('Extensión geográfica inválida.');
     if(json['boundary']?['type']=='FeatureCollection')parseBoundary(json['boundary'] as Map<String,dynamic>);
   }
   Reservoir get reservoir=>Reservoir.fromJson(json['reservoir'] as Map<String,dynamic>);
-  List<double> get bounds=>(json['image']['bounds'] as List).map((v)=>(v as num).toDouble()).toList();
-  String get imageDate=>(json['image']['fecha'] as String);
-  String get source=>json['image']['source'] as String;
+  bool get processing=>json['mode']=='procesamiento';
+  bool get hasImage=>!processing||imageBytes!=null;
+  List<Map<String,dynamic>> get layers=>((json['products'] as List?)??[]).map((v)=>v as Map<String,dynamic>).where((v)=>v['calidad']=='valido'&&v['url'] is String).toList();
+  String get selectedLayer=>json['selected_layer'] as String? ?? '';
+  List<double> get bounds {
+    final raw=json['image']?['bounds'];if(raw is List)return raw.map((v)=>(v as num).toDouble()).toList();
+    if(json['boundary']?['type']=='FeatureCollection'){
+      final rings=parseBoundary(json['boundary'] as Map<String,dynamic>),points=rings.expand((r)=>r.outer).toList();
+      return [points.map((p)=>p[0]).reduce((a,b)=>a<b?a:b),points.map((p)=>p[1]).reduce((a,b)=>a<b?a:b),points.map((p)=>p[0]).reduce((a,b)=>a>b?a:b),points.map((p)=>p[1]).reduce((a,b)=>a>b?a:b)];
+    }return [];
+  }
+  String get imageDate=>json['image']?['fecha'] as String? ?? json['periodo'] as String? ?? '';
+  String get source=>json['image']?['source'] as String? ?? json['source'] as String? ?? '';
   bool get isDemo=>observations.isEmpty||observations.every((r)=>r.type=='demo');
   static Future<DemoPackage> load() async {
     final data=jsonDecode(await rootBundle.loadString('assets/amani.json')) as Map<String,dynamic>;
     data['boundary']=jsonDecode(await rootBundle.loadString('assets/amani_boundary.geojson'));
     return DemoPackage(data);
+  }
+}
+class MonthlyDelivery {
+  final String id,period,version,type;
+  MonthlyDelivery.fromJson(Map<String,dynamic> value):id=value['id'] as String,period=value['periodo'] as String,version=value['version'] as String,type=value['tipo_dato'] as String {
+    if(!RegExp(r'^[0-9a-f-]{36}$').hasMatch(id)||!RegExp(r'^\d{4}-\d{2}-01$').hasMatch(period)||DateTime.tryParse(period)?.toIso8601String().substring(0,10)!=period)throw const FormatException('Entrega mensual inválida.');
   }
 }
 class ApiException implements Exception {
@@ -172,9 +188,34 @@ class ApiClient {
     if(!(rgb.headers['content-type']??'').startsWith('image/'))throw const FormatException('Imagen de referencia no disponible.');
     return DemoPackage(data,imageBytes:rgb.bodyBytes,local:false);
   }
-  Future<String> exportCsv(String reservoir,String variable) async {
+  Future<List<MonthlyDelivery>> scientificDeliveries(Reservoir reservoir)async {
+    final value=await request('/api/v1/procesamiento/entregas?embalse=${Uri.encodeQueryComponent(reservoir.id)}',private:true);
+    return (value['items'] as List).map((r)=>MonthlyDelivery.fromJson(r as Map<String,dynamic>)).toList();
+  }
+  Future<DemoPackage> scientificPackage(Reservoir reservoir,MonthlyDelivery delivery)async {
+    final value=await request('/api/v1/procesamiento/paquete?entrega=${delivery.id}',private:true);
+    if(value['reservoir']['id']!=reservoir.id||value['id']!=delivery.id||value['periodo']!=delivery.period)throw const FormatException('El producto no corresponde a la entrega seleccionada.');
+    final rows=(await request('/api/v1/procesamiento/series?embalse=${Uri.encodeQueryComponent(reservoir.id)}',private:true))['items'] as List;
+    final selectedRows=rows.where((r)=>r['fecha']==delivery.period).toList();
+    if(selectedRows.isEmpty||selectedRows.any((r)=>r['version']!=value['version']))throw const FormatException('La versión activa cambió durante la consulta. Actualice los productos.');
+    final data={...value,'mode':'procesamiento','observations':rows};
+    final products=(value['products'] as List).cast<Map<String,dynamic>>().where((p)=>p['calidad']=='valido'&&p['url'] is String).toList();
+    final selected=products.where((p)=>p['producto']=='rgb').firstOrNull??products.firstOrNull;
+    final package=DemoPackage(data,local:false);
+    return selected==null?package:scientificLayer(package,selected['key'] as String);
+  }
+  Future<DemoPackage> scientificLayer(DemoPackage package,String key)async {
+    final product=package.layers.where((p)=>p['key']==key).firstOrNull;
+    if(product==null)throw const FormatException('Capa sin calidad válida.');
+    final path=product['url'] as String;
+    if(path!='/api/v1/procesamiento/archivo/${package.json['id']}/$key')throw const FormatException('La capa no pertenece a la entrega.');
+    final response=await fetch(path,private:true,limit:5000000);
+    if(!(response.headers['content-type']??'').startsWith('image/png'))throw const FormatException('Vista PNG no disponible.');
+    return DemoPackage({...package.json,'selected_layer':key,'image':{'bounds':product['bounds'],'fecha':package.json['periodo'],'source':package.json['source']}},imageBytes:response.bodyBytes,local:false);
+  }
+  Future<String> exportCsv(String reservoir,String variable,{bool scientific=false}) async {
     if(user?['can_export']!=true)throw ApiException('Su cuenta no tiene permiso de descarga.',403);
-    final response=await fetch('/api/v1/exportar?embalse=${Uri.encodeQueryComponent(reservoir)}&variable=${Uri.encodeQueryComponent(variable)}',private:true);
+    final response=await fetch('/api/v1/${scientific?'procesamiento/':''}exportar?embalse=${Uri.encodeQueryComponent(reservoir)}&variable=${Uri.encodeQueryComponent(variable)}',private:true);
     if(!(response.headers['content-type']??'').startsWith('text/csv'))throw const FormatException('Exportación no válida.');
     return utf8.decode(response.bodyBytes);
   }

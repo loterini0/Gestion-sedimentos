@@ -33,6 +33,8 @@ Los endpoints `/api/v1/admin/usuarios` y `/api/v1/admin/usuarios/:id` requieren 
 
 En el proyecto existente se aplicaron, en orden, `admin_console.sql` y `admin_scope_guard.sql` después de la migración inicial. No volver a ejecutar la inicialización. En una instalación nueva se necesita primero un administrador autorizado, creado por el responsable de infraestructura, y configurar el retorno de Auth a la URL exacta `/login` de su despliegue.
 
-El alta manual por enlace no depende de SMTP. La recuperación automática «Olvidé mi contraseña» sí depende del proveedor de correo; su configuración general sigue pendiente. El panel no genera enlaces de acceso para cuentas activas. La publicación de archivos científicos tampoco forma parte de este panel.
+El alta manual por enlace no depende de SMTP. Para una cuenta activa de otra persona, **Recuperar acceso** solicita confirmación y prepara un enlace personal para que su titular elija una contraseña nueva. El administrador no escribe esa contraseña y no se envía un correo automático. La propia cuenta y las cuentas desactivadas quedan excluidas de esta operación. Generar el enlace no cambia permisos ni modifica de inmediato la contraseña.
+
+La recuperación automática «Olvidé mi contraseña» sí depende del proveedor de correo; su configuración general sigue pendiente. La [recepción privada de archivos científicos](RECEPCION_PRODUCTOS.md) aparece en la misma sección de Administración, después de los usuarios.
 
 Las pruebas de API y navegador usan identidades y enlaces ficticios; no crean usuarios reales ni envían correos. Comprueban rechazos por rol, alta pendiente, activación, bloqueo, conflictos de edición, reflujo y accesibilidad automática. Esto no sustituye la prueba de activación que realizará cada destinatario con su propio enlace.

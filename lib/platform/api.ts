@@ -1,4 +1,5 @@
 import { membershipInput, uuid, type TeamAdministration } from './admin.ts';
+import type { ScientificRepository } from './scientific-api.ts';
 import { allowed, type Principal } from './access.ts';
 import { isVariable, observationsCsv, presentObservation, validDate, type Observation } from './contract.ts';
 
@@ -16,6 +17,7 @@ export interface ApiDependencies {
   layers(reservoir: string): unknown;
   configured: boolean;
   administration?:TeamAdministration;
+  science?:ScientificRepository;
   cookiePath?: '/' | '/api/v1';
   recover?(email:string):Promise<void>;
   resetPassword?(token:string,password:string):Promise<void>;
@@ -78,23 +80,29 @@ export function createPlatformApi(deps: ApiDependencies) {
         if(!allowed(actor,'manage_users'))throw new ApiError(403,'Esta sección requiere una cuenta administradora.');
         if(!deps.administration)throw new ApiError(503,'La administración aún no está configurada.');
         if(!await deps.consume(`admin:${actor.id}`,request.method==='GET'?60:10,60))throw new ApiError(429,'Demasiados cambios. Espere un minuto.');
+        const registered=deps.science?Array.from(new Map([...await deps.science.catalog(actor.reservoirs),...deps.reservoirs].map(r=>[r.id,r])).values()):deps.reservoirs;
         if(path==='/api/v1/admin/usuarios'&&request.method==='GET'){
           const page=Number(url.searchParams.get('pagina')??0);
           if(!Number.isSafeInteger(page)||page<0||page>1000)throw new ApiError(400,'Página no válida.');
-          return json({...await deps.administration.list(actor,page),actor_id:actor.id,reservoirs:deps.reservoirs.filter(r=>actor.reservoirs.includes(r.id)).map(({id,name})=>({id,name}))});
+          return json({...await deps.administration.list(actor,page),actor_id:actor.id,reservoirs:registered.filter(r=>actor.reservoirs.includes(r.id)).map(({id,name})=>({id,name}))});
         }
         if(!request.headers.get('content-type')?.startsWith('application/json'))throw new ApiError(415,'Use JSON.');
         const body=await smallJsonBody(request);
         if(!body||typeof body!=='object'||Array.isArray(body))throw new ApiError(400,'Use un objeto JSON.');
         if(path==='/api/v1/admin/usuarios'&&request.method==='POST'){
           if(typeof body.email!=='string'||body.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()))throw new ApiError(400,'Ingrese un correo válido.');
-          return json(await deps.administration.create(actor,body.email.trim().toLowerCase(),membershipInput(body,actor,deps.reservoirs.map(r=>r.id),true)),201);
+          return json(await deps.administration.create(actor,body.email.trim().toLowerCase(),membershipInput(body,actor,registered.map(r=>r.id),true)),201);
         }
-        const match=path.match(/^\/api\/v1\/admin\/usuarios\/([^/]+)(\/enlace)?$/),id=match?.[1];
+        const match=path.match(/^\/api\/v1\/admin\/usuarios\/([^/]+)(\/(?:enlace|recuperacion))?$/),id=match?.[1];
         if(!uuid(id))throw new ApiError(404,'Operación de administración no disponible.');
         if(id===actor.id)throw new ApiError(409,'No puede modificar su propia cuenta desde este panel.');
-        if(!match?.[2]&&request.method==='PATCH')return json({profile:await deps.administration.update(actor,id,membershipInput(body,actor,deps.reservoirs.map(r=>r.id)))});
-        if(match?.[2]&&request.method==='POST')return json(await deps.administration.link(actor,id));
+        if(!match?.[2]&&request.method==='PATCH')return json({profile:await deps.administration.update(actor,id,membershipInput(body,actor,registered.map(r=>r.id)))});
+        if(match?.[2]==='/enlace'&&request.method==='POST')return json(await deps.administration.link(actor,id));
+        if(match?.[2]==='/recuperacion'&&request.method==='POST'){
+          if(body.confirmar!==true)throw new ApiError(400,'Confirme la recuperación de esta cuenta.');
+          if(!deps.administration.recovery)throw new ApiError(503,'La recuperación administrada no está configurada.');
+          return json(await deps.administration.recovery(actor,id));
+        }
         throw new ApiError(405,'Operación de administración no permitida.');
       }
       if (request.method !== 'GET') throw new ApiError(405,'Método no permitido.');
@@ -102,11 +110,11 @@ export function createPlatformApi(deps: ApiDependencies) {
       if (!allowed(user,'view')) throw new ApiError(403,'Cuenta sin acceso.');
       if (!await deps.consume(`api:${user.id}`,60,60)) throw new ApiError(429,'Límite de consultas. Espere un minuto.');
       if (path === '/api/v1/session') return json({user:{id:user.id,email:user.email,role:user.role,can_export:allowed(user,'export'),reservoirs:user.reservoirs},mode:'demo'});
-      if (path === '/api/v1/embalses') return json({mode:'demo',items:deps.reservoirs.filter(item => allowed(user,'view',item.id))});
+      if (path === '/api/v1/embalses') {const catalog=deps.science?Array.from(new Map([...await deps.science.catalog(user.reservoirs),...deps.reservoirs].map(r=>[r.id,r])).values()):deps.reservoirs;return json({mode:'demo',items:catalog.filter(item=>allowed(user,'view',item.id))});}
       if (!['/api/v1/series','/api/v1/capas','/api/v1/exportar'].includes(path)) throw new ApiError(404,'Recurso no encontrado.');
       const reservoir = url.searchParams.get('embalse') ?? '';
       if (!allowed(user,'view',reservoir) || !reservoir) throw new ApiError(403,'Embalse no autorizado.');
-      if (!deps.reservoirs.some(item=>item.id===reservoir)) throw new ApiError(404,'Embalse no disponible.');
+      if (!deps.reservoirs.some(item=>item.id===reservoir)&&!(deps.science&&(await deps.science.catalog(user.reservoirs)).some(r=>r.id===reservoir))) throw new ApiError(404,'Embalse no disponible.');
       if (path === '/api/v1/capas') return json({mode:'demo',items:deps.layers(reservoir)});
       const variable = url.searchParams.get('variable') ?? '';
       if (!isVariable(variable)) throw new ApiError(400,'Variable desconocida.');

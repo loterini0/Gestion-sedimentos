@@ -2,7 +2,9 @@
 
 El responsable del procesamiento entrega productos; la plataforma los valida y visualiza. No se estiman concentraciones de sedimentos a partir de indicadores sin calibración.
 
-## Paquete mínimo por embalse y mes
+## Productos previstos por embalse y mes
+
+Puede comenzar con una serie de un mes y su inventario; los productos espaciales se añaden cuando estén disponibles, en una nueva versión. El preparador genera el manifiesto y las vistas de consulta.
 
 | Producto | Formato | Comprobación |
 | --- | --- | --- |
@@ -26,9 +28,9 @@ Campos de las series: `embalse, fecha, variable, valor, unidad, tipo_dato, fuent
 
 ## Pasos de incorporación
 
-1. Recibir un paquete completo de un mes y verificar sus metadatos con Óscar.
+1. Recibir al menos la serie de un mes y su inventario, y verificar sus metadatos con Óscar. Documentar los productos espaciales ausentes.
 2. Validar dominio, unidades, identidad, geometría, referencias y calidad. Mantener un inventario de archivos y versiones.
-3. Preparar un paquete independiente por embalse. Para la muestra empaquetada, registrar sus productos en `lib/platform/reservoir-catalog.ts`; los archivos nuevos privados usan `/reservoirs/ID/`. No copiar productos privados a `/muestra/`.
+3. Preparar un paquete independiente por embalse, mes y versión. Los archivos privados nuevos se guardan en `sedimentos-originales/entregas/EMBALSE/UUID/`, sin incorporarlos al catálogo de muestras. No copiar productos privados a `/muestra/`.
 4. Usar el [preparador y receptor privado](RECEPCION_PRODUCTOS.md): ya existe un adaptador del Worker a las entregas, tablas científicas y almacenamiento privado de Supabase. Las políticas y autorizaciones se siguen comprobando en el servidor.
 5. Publicar una muestra únicamente cuando se autorice expresamente. El catálogo público se mantiene separado de los permisos del equipo.
 6. Verificar el mismo embalse, fecha, calidad y versión en web y Android, y comprobar CSV y originales según permisos.

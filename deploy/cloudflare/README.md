@@ -54,7 +54,7 @@ La raíz, `/explorar`, las fuentes, los recursos curados de `/muestra/` y dos ru
 
 `/plataforma`, `/api/v1/` y los paquetes originales requieren sesión y permisos. Los archivos TIFF/COG requieren autorización de exportación y cuota. Se controla el embalse propietario de cada paquete. No se publican automáticamente los nuevos archivos de `public/`.
 
-Los datos actuales son sintéticos y se sirven desde el registro de muestras. Supabase gestiona identidad, perfiles y cuotas; la lectura científica de sus tablas y almacenamiento sigue pendiente. Los COG necesitarán un adaptador o servicio de teselas autorizado.
+La demostración usa el registro de muestras. **Productos recibidos** consulta las versiones habilitadas en PostgreSQL y el almacenamiento privado de Supabase mediante el adaptador del Worker. El preparador genera vistas PNG ligeras de los COG y conserva los originales según permisos. No se necesita un servidor de teselas para esta versión. El primer paquete real de Óscar sigue pendiente; consulte la [guía de recepción](../../docs/RECEPCION_PRODUCTOS.md).
 
 ## Verificación del despliegue
 

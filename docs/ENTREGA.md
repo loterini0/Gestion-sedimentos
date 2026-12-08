@@ -27,7 +27,7 @@ El repositorio permanece privado. Compartir su acceso con el destinatario de la 
 
 - Amaní es la única muestra. La imagen es observada, el contorno es provisional y las series son sintéticas.
 - Faltan los productos reales de Óscar. El receptor privado y el lector de entregas ya están conectados a la base y al almacenamiento; las pruebas utilizan datos sintéticos.
-- La capa NDTI y su leyenda no están disponibles; no hay estimaciones calibradas de concentración de sedimentos.
+- El visor admite NDTI con una leyenda relativa fija, pero su ráster real sigue pendiente de entrega. No hay estimaciones calibradas de concentración de sedimentos.
 - La APK está firmada para pruebas. La firma de producción y la publicación en una tienda no forman parte de esta versión.
 - La administración, recepción y habilitación privada de productos están disponibles en la web. Las altas y la recuperación administrada usan enlaces compartidos manualmente. El remitente SMTP para recuperación automática sigue pendiente.
 - La accesibilidad automática y las pruebas de componentes no certifican WCAG ni reemplazan TalkBack, redes reales y dispositivos físicos.

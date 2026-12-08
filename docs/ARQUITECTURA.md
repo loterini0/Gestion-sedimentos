@@ -1,6 +1,6 @@
 # Arquitectura y servicios
 
-Actualización: 6 de diciembre de 2026.
+Actualización: 8 de diciembre de 2026.
 
 La web y Flutter son dos interfaces de la misma plataforma. Flutter se instala como APK y dibuja sus propias pantallas: no es una página web dentro de la app.
 
@@ -44,7 +44,7 @@ En la web, la sesión utiliza una cookie segura HttpOnly. En Android, el token s
 
 ## Estado de los datos
 
-La API actual sirve series sintéticas desde el registro de demostración y archivos empaquetados con el despliegue. Aunque el esquema de Supabase contempla observaciones, capas y almacenamiento privado, el lector científico definitivo todavía no está conectado a esas tablas ni al bucket. Recibir e importar los productos no basta: también debe cambiarse el adaptador del servidor y validarse la correspondencia por embalse, fecha y versión.
+La demostración sirve series sintéticas y archivos empaquetados con el despliegue. El origen **Productos recibidos** consulta las entregas habilitadas en PostgreSQL y sus archivos en el bucket privado de Supabase mediante el Worker. La recepción y el lector ya están conectados; falta recibir y validar el primer paquete real de Óscar. Sin entregas habilitadas se muestra un estado pendiente, sin sustituirlas por la demostración.
 
 Los resultados privados recibidos se mantienen solo en memoria en Android; no existe caché privada para trabajar sin conexión. El catálogo público nunca devuelve el inventario privado ni sus archivos originales.
 

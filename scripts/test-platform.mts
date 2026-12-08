@@ -233,3 +233,18 @@ test('pending activation checks identity, audits, changes password as its user, 
  calls.length=0;blocked=true;await assert.rejects(()=>adapter.resetPassword!('synthetic.user.token','synthetic fixture phrase'),(e:unknown)=>e instanceof ApiError&&e.status===403);assert.ok(!calls.some(p=>p.startsWith('PUT')||p.includes('/rpc/')));
  calls.length=0;blocked=false;revisionConflict=true;await assert.rejects(()=>adapter.resetPassword!('synthetic.user.token','synthetic fixture phrase'),(e:unknown)=>e instanceof ApiError&&e.status===409);
 });
+test('administrative recovery requires explicit confirmation and cannot target the administrator own account',async()=>{
+ let called=0;const app=adminApi(admin,true,{recovery:async()=>{called++;return{activation_link:fakeLink('recovery')};}});
+ assert.equal((await app.handler(adminRequest('/'+targetId+'/recuperacion','POST',{}))).status,400);
+ assert.equal((await app.handler(adminRequest('/'+admin.id+'/recuperacion','POST',{confirmar:true}))).status,409);assert.equal(called,0);
+ const response=await app.handler(adminRequest('/'+targetId+'/recuperacion','POST',{confirmar:true}));assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(called,1);
+});
+test('manual recovery is limited to active, granted members and does not write passwords or send mail',async()=>{
+ let active=true,generated=0;const paths:string[]=[];
+ const transport=(async(input:RequestInfo|URL,init?:RequestInit)=>{const u=new URL(String(input));paths.push(u.pathname);if(u.pathname.includes('platform_profiles'))return Response.json([{...pending,active,activation_pending:false}]);
+  if(u.pathname.includes('generate_link')){generated++;return Response.json({id:targetId,email:pending.email,verification_type:'recovery',action_link:fakeLink('recovery')});}
+  assert.equal(init?.method,'POST');assert.equal(u.pathname,'/rest/v1/platform_audit');assert.ok(!String(init?.body).includes('synthetic&'));return Response.json({});
+ }) as typeof fetch;
+ const adapter=supabaseAdministration(mockConfig,transport);await adapter.recovery!(admin,targetId);assert.equal(generated,1);assert.ok(!paths.some(p=>p.endsWith('/recover')||p.endsWith('/user')));
+ active=false;await assert.rejects(()=>adapter.recovery!(admin,targetId),(e:unknown)=>e instanceof ApiError&&e.status===409);assert.equal(generated,1);
+});

@@ -45,6 +45,9 @@ class _ReservoirHomeState extends State<ReservoirHome> {
   List<Reservoir> catalog=[];
   String variable='ndti_mediana',date='',search='',message='';
   int tab=0,epoch=0;bool busy=false,exporting=false,team=false;
+  bool processing=false,noScientific=false;
+  Reservoir? scienceReservoir;
+  List<MonthlyDelivery> monthlyDeliveries=[];
   @override void initState(){super.initState();load();}
   @override void dispose(){epoch++;api.dispose();super.dispose();}
   Future<void> load()async{
@@ -52,7 +55,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
     catch(_){if(mounted)setState(()=>message='No se pudo abrir la muestra local. Reinicie la aplicación.');}
   }
   List<String> datesFor(DemoPackage p)=>p.observations.map((r)=>r.date).toSet().toList()..sort();
-  void guest(){epoch++;api.logout();setState((){team=false;busy=false;package=localPackage;catalog=localPackage==null?[]:[localPackage!.reservoir];date=localPackage==null?'':datesFor(localPackage!).last;message='Sesión cerrada. Se muestra la demostración local.';tab=0;});}
+  void guest(){epoch++;api.logout();setState((){team=false;processing=false;noScientific=false;monthlyDeliveries=[];scienceReservoir=null;busy=false;package=localPackage;catalog=localPackage==null?[]:[localPackage!.reservoir];date=localPackage==null?'':datesFor(localPackage!).last;message='Sesión cerrada. Se muestra la demostración local.';tab=0;});}
   Future<void> refreshCatalog()async{
     final current=++epoch;setState(()=>busy=true);
     try{final items=await api.catalog(private:team);if(!mounted||current!=epoch)return;setState((){catalog=items;message=items.isEmpty?'No hay embalses publicados para esta consulta.':'';});}
@@ -60,6 +63,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
     finally{if(mounted&&current==epoch)setState(()=>busy=false);}
   }
   Future<void> open(Reservoir reservoir)async{
+    if(team&&processing){await openScientific(reservoir);return;}
     final current=++epoch;setState((){busy=true;message='';});
     try{
       final next=!team&&localPackage?.reservoir.id==reservoir.id&&!widget.connectOnStart?localPackage!:await api.package(reservoir,private:team);
@@ -69,6 +73,32 @@ class _ReservoirHomeState extends State<ReservoirHome> {
     }catch(e){if(mounted&&current==epoch){if(team&&e is ApiException&&[401,403].contains(e.status)){guest();return;}setState(()=>message=e is FormatException?e.message.toString():e is ApiException?e.message:'No se pudo cargar el embalse. Se conserva la consulta anterior.');}}
     finally{if(mounted&&current==epoch)setState(()=>busy=false);}
   }
+  Future<void> chooseSource(bool value)async{
+    if(busy)return;
+    if(!value){epoch++;setState((){processing=false;noScientific=false;package=localPackage;date=localPackage==null?'':datesFor(localPackage!).last;tab=0;message='Muestra local de demostración identificada. Los productos recibidos se consultan en su propio origen.';});return;}
+    setState(()=>processing=true);
+    final reservoir=catalog.where((r)=>r.id==package?.reservoir.id).firstOrNull??catalog.firstOrNull;
+    if(reservoir!=null)await openScientific(reservoir);
+  }
+  Future<void> openScientific(Reservoir reservoir,{MonthlyDelivery? selected})async{
+    final current=++epoch;setState((){busy=true;processing=true;noScientific=true;scienceReservoir=reservoir;message='';});
+    try{
+      final deliveries=await api.scientificDeliveries(reservoir);
+      if(!mounted||current!=epoch)return;
+      if(deliveries.isEmpty){setState((){monthlyDeliveries=[];tab=1;message='No hay entregas habilitadas del procesamiento para ${reservoir.name}. La muestra no sustituye estos resultados.';});return;}
+      final delivery=deliveries.where((d)=>d.id==selected?.id).firstOrNull??deliveries.first;
+      final next=await api.scientificPackage(reservoir,delivery);
+      if(!mounted||current!=epoch)return;
+      setState((){package=next;monthlyDeliveries=deliveries;date=delivery.period;noScientific=false;tab=1;});
+    }catch(e){if(mounted&&current==epoch){if(e is ApiException&&[401,403].contains(e.status)){guest();return;}setState(()=>message=e is ApiException?e.message:e is FormatException?e.message.toString():'No se pudieron consultar los productos. No se mostrarán datos de otra entrega.');}}
+    finally{if(mounted&&current==epoch)setState(()=>busy=false);}
+  }
+  Future<void> changeScientificLayer(String key)async{
+    if(package==null||busy)return;final current=++epoch;setState(()=>busy=true);
+    try{final next=await api.scientificLayer(package!,key);if(mounted&&current==epoch)setState(()=>package=next);}
+    catch(e){if(mounted&&current==epoch)setState(()=>message=e is ApiException?e.message:'La capa no está disponible para esta entrega.');}
+    finally{if(mounted&&current==epoch)setState(()=>busy=false);}
+  }
   Future<void> signIn()async{
     final credentials=await showDialog<(String,String)>(context:context,builder:(_)=>const LoginDialog());if(credentials==null||!mounted)return;
     final current=++epoch;setState((){busy=true;message='';});
@@ -76,6 +106,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
       await api.login(credentials.$1,credentials.$2);
       final items=await api.catalog(private:true);if(items.isEmpty)throw ApiException('Su cuenta no tiene embalses disponibles.',403);
       final preferred=items.where((r)=>r.id==package?.reservoir.id).firstOrNull??items.first;
+      if(preferred.manifest==null){if(!mounted||current!=epoch)return;setState((){team=true;catalog=items;busy=false;});await openScientific(preferred);return;}
       final next=await api.package(preferred,private:true);
       if(!mounted||current!=epoch){api.logout();return;}
       setState((){team=true;catalog=items;package=next;date=datesFor(next).lastOrNull??'';tab=1;message='Acceso del equipo habilitado para los embalses autorizados.';});
@@ -85,7 +116,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
   Future<void> download()async{
     if(!team||api.user?['can_export']!=true||package==null)return;
     setState(()=>exporting=true);
-    try{final id=package!.reservoir.id,csv=await api.exportCsv(id,variable);final saved=await CsvSaver.save('$id-$variable.csv',csv);if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(saved?'CSV guardado en la ubicación seleccionada.':'Guardado cancelado. La consulta ya se contabilizó en la cuota.')));}
+    try{final id=package!.reservoir.id,csv=await api.exportCsv(id,variable,scientific:processing);final saved=await CsvSaver.save('$id-$variable${processing?'-procesamiento':''}.csv',csv);if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(saved?'CSV guardado en la ubicación seleccionada.':'Guardado cancelado. La consulta ya se contabilizó en la cuota.')));}
     catch(e){if(mounted){if(!api.signedIn){guest();}ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is ApiException?e.message:'No se pudo guardar el CSV. Intente de nuevo.')));}}
     finally{if(mounted)setState(()=>exporting=false);}
   }
@@ -98,21 +129,25 @@ class _ReservoirHomeState extends State<ReservoirHome> {
     ]),body:data==null?Center(child:message.isEmpty?const CircularProgressIndicator():Text(message)):SafeArea(child:ListView(key:ValueKey(tab),padding:const EdgeInsets.all(16),children:[
       const Text('UNAL · SEDE MANIZALES',style:TextStyle(fontSize:11,letterSpacing:1.2)),const SizedBox(height:16),
       if(team)Padding(padding:const EdgeInsets.only(bottom:12),child:Text('${api.user?['email']} · ${api.user?['role']}',style:const TextStyle(fontSize:12))),
+      if(team)Padding(padding:const EdgeInsets.only(bottom:16),child:DropdownButtonFormField<bool>(key:ValueKey('source-$processing'),initialValue:processing,isExpanded:true,decoration:const InputDecoration(labelText:'Origen de los datos'),items:const[DropdownMenuItem(value:false,child:Text('Demostración')),DropdownMenuItem(value:true,child:Text('Productos recibidos'))],onChanged:busy?null:(v){if(v!=null)chooseSource(v);})),
       if(message.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:12),child:Semantics(liveRegion:true,child:Text(message,style:TextStyle(color:colors.onSurfaceVariant,fontSize:13,height:1.6)))),
       if(busy)...[const LinearProgressIndicator(),const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('Consultando el servicio…'))],
       if(tab==0)...catalogView(data),
-      if(tab!=0)...[
+      if(processing&&noScientific&&tab!=0&&!busy)...[const Text('Productos de procesamiento no disponibles',style:TextStyle(fontSize:24,fontWeight:FontWeight.w600)),const SizedBox(height:12),Text(scienceReservoir?.name??'Seleccione un embalse'),const SizedBox(height:12),const Text('No se utiliza una imagen o una serie de demostración como sustituto. Puede actualizar la consulta o elegir otro origen.'),if(scienceReservoir!=null)OutlinedButton(onPressed:()=>openScientific(scienceReservoir!),child:const Text('Actualizar productos'))],
+      if(tab!=0&&!(processing&&noScientific))...[
         Text('${data.reservoir.name} · ${data.reservoir.region}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),const SizedBox(height:12),
-        if(data.isDemo)const TechnicalNote('Demostración: imagen observada y contorno provisional; indicadores y series ficticios. No son resultados del modelo.'),const SizedBox(height:16),
+        if(data.isDemo)TechnicalNote(data.processing?'Entrega de demostración cargada por el equipo. No es un resultado científico observado.':'Demostración: imagen observada y contorno provisional; indicadores y series ficticios. No son resultados del modelo.'),
+        if(data.processing)const TechnicalNote('Productos recibidos y habilitados para el equipo. NDTI y B04/B03 son indicadores relativos sin calibrar, no mg/L, NTU ni cantidad de sedimentos.'),const SizedBox(height:16),
       ],
-      if(tab==1&&!busy)...[
+      if(tab==1&&!busy&&!(processing&&noScientific))...[
         Row(children:[const Expanded(child:Text('Visor geográfico',style:TextStyle(fontSize:24,fontWeight:FontWeight.w600))),TextButton(onPressed:()=>setState(()=>tab=0),child:const Text('Cambiar'))]),const SizedBox(height:16),
-        if(datesFor(data).isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('${data.reservoir.id}/$date'),initialValue:date,isExpanded:true,decoration:const InputDecoration(labelText:'Mes de la serie'),items:datesFor(data).map((d)=>DropdownMenuItem(value:d,child:Text(month(d),style:mono.copyWith(fontSize:13)))).toList(),onChanged:(v){if(v!=null)setState(()=>date=v);}),
-        const SizedBox(height:16),metrics(data),const SizedBox(height:20),MapPanel(key:ValueKey('${data.reservoir.id}/${data.local}'),package:data,networkTiles:widget.networkTiles),
+        if(data.processing)DropdownButtonFormField<String>(key:ValueKey('delivery-${data.json['id']}'),initialValue:date,isExpanded:true,decoration:const InputDecoration(labelText:'Entrega mensual'),items:monthlyDeliveries.map((d)=>DropdownMenuItem(value:d.period,child:Text('${month(d.period)} · ${d.version}',style:mono.copyWith(fontSize:13)))).toList(),onChanged:(v){if(v!=null&&scienceReservoir!=null)openScientific(scienceReservoir!,selected:monthlyDeliveries.firstWhere((d)=>d.period==v));})
+        else if(datesFor(data).isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('${data.reservoir.id}/$date'),initialValue:date,isExpanded:true,decoration:const InputDecoration(labelText:'Mes de la serie'),items:datesFor(data).map((d)=>DropdownMenuItem(value:d,child:Text(month(d),style:mono.copyWith(fontSize:13)))).toList(),onChanged:(v){if(v!=null)setState(()=>date=v);}),
+        const SizedBox(height:16),metrics(data),const SizedBox(height:20),MapPanel(key:ValueKey('${data.reservoir.id}/${data.local}/${data.json['id']}/${data.selectedLayer}'),package:data,networkTiles:widget.networkTiles,onLayer:data.processing?changeScientificLayer:null),
       ],
-      if(tab==2&&!busy)SeriesPanel(rows:data.observations,variable:variable,onVariable:(v)=>setState(()=>variable=v),canExport:team&&api.user?['can_export']==true,busy:exporting,onExport:download),
-      if(tab==3)...information(data),
-      const SizedBox(height:28),const Divider(),const Padding(padding:EdgeInsets.only(top:14),child:Text('Universidad Nacional de Colombia · Sede Manizales\nDatos reales de procesamiento: pendientes de integración.',style:TextStyle(fontSize:11,height:1.7))),
+      if(tab==2&&!busy&&!(processing&&noScientific))SeriesPanel(rows:data.observations,variable:variable,onVariable:(v)=>setState(()=>variable=v),canExport:team&&api.user?['can_export']==true,busy:exporting,onExport:download),
+      if(tab==3&&!(processing&&noScientific))...information(data),
+      const SizedBox(height:28),const Divider(),const Padding(padding:EdgeInsets.only(top:14),child:Text('Universidad Nacional de Colombia · Sede Manizales\nDisponibilidad y calidad según la entrega consultada.',style:TextStyle(fontSize:11,height:1.7))),
     ])),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:const[
       NavigationDestination(icon:Icon(Icons.explore_outlined),selectedIcon:Icon(Icons.explore),label:'Embalses'),
       NavigationDestination(icon:Icon(Icons.map_outlined),selectedIcon:Icon(Icons.map),label:'Visor'),
@@ -129,7 +164,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
       if(filtered.isEmpty)const Text('No hay embalses con esa búsqueda.'),
       for(final r in filtered)...[
         Card(clipBehavior:Clip.antiAlias,child:InkWell(onTap:busy?null:()=>open(r),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          if(r.id==localPackage?.reservoir.id)SizedBox(height:180,child:Image.asset('assets/demo_rgb.jpg',fit:BoxFit.cover,alignment:const Alignment(0,-.6),semanticLabel:'Imagen de referencia de ${r.name}')),
+          if(!processing&&r.id==localPackage?.reservoir.id)SizedBox(height:180,child:Image.asset('assets/demo_rgb.jpg',fit:BoxFit.cover,alignment:const Alignment(0,-.6),semanticLabel:'Imagen de referencia de ${r.name}')),
           Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(team?'CONSULTA AUTORIZADA':'MUESTRA DISPONIBLE',style:mono.copyWith(fontSize:10)),const SizedBox(height:8),Text(r.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w600)),const SizedBox(height:4),Text(r.region),const SizedBox(height:16),const Divider(),const SizedBox(height:12),const Row(children:[Expanded(child:Text('Explorar este embalse')),Icon(Icons.arrow_forward,size:18)]),
           ])),
@@ -144,13 +179,13 @@ class _ReservoirHomeState extends State<ReservoirHome> {
   Widget metrics(DemoPackage data)=>Card(child:LayoutBuilder(builder:(context,c){final large=MediaQuery.textScalerOf(context).scale(14)>20,columns=large||c.maxWidth<340?1:2;return Wrap(children:variables.entries.map((entry){final row=data.observations.where((r)=>r.variable==entry.key&&r.date==date).firstOrNull;final colors=Theme.of(context).colorScheme;return Container(width:c.maxWidth/columns,padding:const EdgeInsets.all(14),decoration:BoxDecoration(border:Border(bottom:BorderSide(color:colors.outlineVariant),right:BorderSide(color:colors.outlineVariant))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.value.$1,style:TextStyle(fontSize:12,color:colors.onSurfaceVariant)),const SizedBox(height:8),Text(valueLabel(row?.value),style:mono.copyWith(fontSize:23)),Text(entry.value.$2,style:mono.copyWith(fontSize:11)),if(row?.quality!='valido')Text(row?.quality.replaceAll('_',' ')??'sin registro',style:mono.copyWith(fontSize:11))]));}).toList());}));
   List<Widget> information(DemoPackage data)=>[
     const Text('Datos y acceso',style:TextStyle(fontSize:24,fontWeight:FontWeight.w600)),const SizedBox(height:16),
-    info('Qué se está mostrando','Imagen observada del ${data.imageDate}, obtenida de ${data.source}. El contorno es provisional y no equivale a una validación científica.'),
+    info('Qué se está mostrando',data.processing?'Entrega mensual ${data.imageDate}, fuente ${data.source}, versión ${data.json['version']}. Cada capa corresponde a esta entrega.':'Imagen observada del ${data.imageDate}, obtenida de ${data.source}. El contorno es provisional y no equivale a una validación científica.'),
     info('Indicadores y calidad','NDTI y B04/B03 son indicadores relativos de turbidez sin calibrar. No son mg/L, NTU ni cantidad de sedimentos. NDWI solo delimita agua. Los registros parciales y no válidos se muestran sin valor.'),
     info('Cómo se conecta','La app consulta la API HTTPS del proyecto en Cloudflare. El servicio valida cuentas y permisos con Supabase. La app no procesa imágenes ni ejecuta el modelo científico.'),
-    info('Procedencia de esta consulta',data.local?'Paquete local incluido en la APK: 20 registros ficticios de Amaní.':'Paquete descargado del servicio. Fuentes y versiones acompañan los registros; los datos actuales siguen siendo de demostración.'),
-    info('Permisos del equipo','Consulta: visualizar embalses autorizados. Investigador y administrador: exportar solo con permiso. La cuota se controla en el servidor. La gestión de usuarios y publicación aún no tiene consola.'),
+    info('Procedencia de esta consulta',data.processing?'Paquete privado recibido del procesamiento. Consulte fuentes, versiones, calidad y archivos en la web del equipo.':data.local?'Paquete local incluido en la APK: 20 registros ficticios de Amaní.':'Paquete descargado del servicio. Fuentes y versiones acompañan los registros; los datos actuales siguen siendo de demostración.'),
+    info('Permisos del equipo','Consulta: visualizar embalses autorizados. Investigador y administrador: exportar solo con permiso. La cuota se controla en el servidor. La administración de usuarios y la recepción de entregas se gestionan desde la web.'),
     info('Sesión y privacidad','La sesión se mantiene en memoria. Al cerrar sesión se eliminan sus resultados privados de la vista. Al reiniciar la aplicación debe ingresar de nuevo. Las credenciales no se guardan en la APK ni en archivos locales.'),
-    info('Productos pendientes','Datos mensuales de Óscar, ráster NDTI, leyenda y validación científica. El mes de la serie no modifica la fecha de la imagen de referencia.'),
+    info('Disponibilidad de productos',data.processing?'Productos sin vista válida: ${(data.json['gaps'] as List?)?.join(', ')??'consulte la ficha de la entrega'}. La comprobación técnica no calibra turbidez ni certifica validez científica.':'Datos mensuales de Óscar, ráster NDTI, leyenda y validación científica. El mes de la serie no modifica la fecha de la imagen de referencia.'),
   ];
   Widget info(String title,String text)=>Padding(padding:const EdgeInsets.only(bottom:18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontWeight:FontWeight.w600,fontSize:16)),const SizedBox(height:8),Text(text,style:const TextStyle(fontSize:14,height:1.7)),const SizedBox(height:16),const Divider()]));
 }

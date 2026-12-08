@@ -66,6 +66,14 @@ export function supabaseAdministration(config:PlatformConfig,transport:typeof fe
       if(!previous.reservoirs.every(r=>actor.reservoirs.includes(r)))throw new ApiError(403,'No tiene permiso sobre los embalses de esta cuenta.');
       return save(actor,id,previous.email,value,false);
     },
+    recovery:async(actor,id)=>{
+      const target=await profile(id);
+      if(!target.active||target.activation_pending||target.activation_blocked||!target.email||!target.reservoirs.length||!target.reservoirs.every(r=>actor.reservoirs.includes(r)))throw new ApiError(409,'La recuperación administrada requiere una cuenta activa dentro de sus embalses.');
+      const invitation=await generated(target.email,'recovery');
+      if(invitation.id!==id)throw new ApiError(502,'El enlace no corresponde a la cuenta.');
+      await call('/rest/v1/platform_audit','POST',{user_id:actor.id,action:'admin_recovery_link:'+id,reservoir:target.reservoirs.join(',')});
+      return{activation_link:invitation.link};
+    },
     link:async(actor,id)=>{
       const target=await profile(id);
       if(!target.activation_pending||target.activation_blocked||target.active||!target.email||!target.reservoirs.length||!target.reservoirs.every(r=>actor.reservoirs.includes(r)))throw new ApiError(409,'Solo puede generar enlaces para altas pendientes y habilitadas.');

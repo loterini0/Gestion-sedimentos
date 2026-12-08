@@ -10,8 +10,13 @@ Plataforma de investigación de la Universidad Nacional de Colombia, Sede Maniza
 - Aplicación Android en Flutter con muestra local, catálogo del servicio, acceso autorizado y exportación CSV según permisos.
 - API en Cloudflare Workers. Supabase valida identidad, permisos, cuotas y auditoría.
 - Panel web de administración para crear cuentas por enlace de activación, asignar embalses y revocar permisos, sin registro público.
+- Recepción privada de productos por embalse, mes y versión; preparación Python, comprobación de archivos y consulta de las entregas habilitadas en web y Android.
 
 Amaní es la única muestra disponible. La imagen Sentinel-2 del 6 de agosto de 2021 es observada, el contorno es provisional y las series son ficticias. Los productos de Óscar siguen pendientes. NDTI y B04/B03 son indicadores relativos sin calibrar; no expresan mg/L, NTU ni cantidad de sedimentos.
+
+## Cuando lleguen los datos
+
+Use las [plantillas vacías](examples/recepcion/README.md) y la [guía de recepción](docs/RECEPCION_PRODUCTOS.md). Puede comenzar con un solo mes y una serie, sin esperar todas las capas. Desde **Administración → Recepción de productos** se cargan los archivos, se comprueban y se habilita su consulta privada. **Productos recibidos** mantiene un estado pendiente hasta que exista una entrega habilitada; no cambia la demostración pública.
 
 ## Ejecutar la web
 

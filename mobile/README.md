@@ -61,3 +61,15 @@ Solo se configura el origen HTTPS. No se introducen credenciales ni claves de se
 Las fuentes se generan durante la compilación desde `public/fonts/`, con su licencia SIL OFL; no se descargan al iniciar la aplicación.
 
 La acción **Plataforma web y Android** conserva APK, lockfile y capturas durante 14 días. La APK usa firma de pruebas; para distribución institucional faltan una firma estable y pruebas de instalación/actualización en dispositivos. Si una prueba anterior tiene otra firma, es necesario desinstalarla antes de instalar esta.
+
+## Productos recibidos (0.3.0)
+
+En una sesión autorizada puede elegir **Productos recibidos**. El cliente consulta entregas activas por embalse y mes, obtiene series de una única lectura y descarga únicamente la vista seleccionada. Cambiar mes consulta su propia imagen. Los productos ausentes no usan una imagen local de sustitución. Las capas NDTI y máscara disponen de leyenda relativa y NoData; no se ejecuta el modelo en el teléfono.
+
+El adaptador y la gestión de entregas se documentan en [recepción](../docs/RECEPCION_PRODUCTOS.md). El catálogo abierto y la muestra local siguen identificados como demostración.
+
+### Firma y custodia
+
+El proceso admite firma estable mediante `ANDROID_KEYSTORE_PATH`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD` y `ANDROID_KEY_PASSWORD`. En GitHub se configura el almacén como `ANDROID_KEYSTORE_BASE64` y las otras tres variables como secretos. Si se configura una parte incompleta, la compilación falla. No se generan ni suben claves privadas al repositorio.
+
+Sin esos secretos se produce una APK de prueba con firma debug; no debe confundirse con firma institucional. El artefacto incluye `entrega-android.json` con versión, origen de API, modo de firma y SHA-256. El responsable de la entrega debe crear/custodiar su almacén estable y conservar una copia segura antes de distribuir actualizaciones de producción. La prueba física del APK corresponde al equipo.

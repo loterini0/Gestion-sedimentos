@@ -7,6 +7,7 @@ export interface TeamAdministration {
   create(actor:Principal,email:string,membership:Membership):Promise<{profile:TeamProfile;activation_link:string}>;
   update(actor:Principal,id:string,membership:Membership):Promise<TeamProfile>;
   link(actor:Principal,id:string):Promise<{activation_link:string}>;
+  recovery?(actor:Principal,id:string):Promise<{activation_link:string}>;
 }
 export const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 export function membershipInput(body:Record<string,unknown>,actor:Principal,registered:string[],creating=false):Membership{

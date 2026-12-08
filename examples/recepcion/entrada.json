@@ -1,0 +1,17 @@
+{
+  "embalse": {"id": "amani", "nombre": "Amaní", "region": "Caldas", "pais": "Colombia"},
+  "alias_embalse": ["Amaní", "AMANI"],
+  "periodo": "AAAA-MM-01",
+  "version": "VERSION_DEL_PROCESAMIENTO",
+  "tipo_dato": "observado",
+  "fuente": "FUENTE_REAL_POR_CONFIRMAR",
+  "series": "serie.csv",
+  "inventario": "inventario.json",
+  "poligono": "agua.geojson",
+  "calidad_contorno": "valido",
+  "rasters": {
+    "rgb": {"ruta": "rgb.tif", "calidad": "valido"},
+    "ndti": {"ruta": "ndti.tif", "calidad": "valido"},
+    "mascara_agua": {"ruta": "mascara_agua.tif", "calidad": "valido"}
+  }
+}

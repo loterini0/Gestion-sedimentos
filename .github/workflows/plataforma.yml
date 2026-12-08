@@ -2,9 +2,9 @@ name: Plataforma web y Android
 on:
   push:
     branches: [main, 'feat/plataforma-web-android']
-    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
+    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'scripts/test-science.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
   pull_request:
-    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
+    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'scripts/test-science.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --experimental-strip-types --test scripts/test-platform.mts
+      - run: node --experimental-strip-types --test scripts/test-platform.mts scripts/test-science.mts
   android-demo:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -38,12 +38,30 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r mobile/requirements-build.txt
+      - name: Preparar firma institucional si está configurada
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          python - <<'PY_SIGN'
+          import os,base64,pathlib
+          source=os.environ.get('KEYSTORE_BASE64','')
+          if source:
+              path=pathlib.Path(os.environ['RUNNER_TEMP'])/'sedimentos-release.jks'
+              path.write_bytes(base64.b64decode(source,validate=True))
+              path.chmod(0o600)
+              with open(os.environ['GITHUB_ENV'],'a') as out:out.write('ANDROID_KEYSTORE_PATH='+str(path)+'\n')
+          PY_SIGN
       - run: python3 mobile/build.py
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: gestion-sedimentos-android-demo
           path: |
-            mobile/build/gestion-sedimentos-demo.apk
+            mobile/build/gestion-sedimentos-*.apk
+            mobile/build/entrega-android.json
             mobile/build/pubspec.lock
             mobile/build/review/
           retention-days: 14

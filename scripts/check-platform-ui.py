@@ -520,7 +520,9 @@ with sync_playwright() as playwright:
     admin_writes=[]
     def team_api(route):
         request=route.request;url=urlparse(request.url)
-        if url.path.endswith('/session'):
+        if url.path.startswith('/api/v1/admin/entregas'):
+            route.fulfill(json={'items':[],'reservoirs':[]})
+        elif url.path.endswith('/session'):
             route.fulfill(json={'user':{'id':owner_id,'email':'admin@example.invalid','role':'administrador','active':True,'can_export':True,'reservoirs':['amani']}})
         elif '/admin/usuarios' in url.path:
             if request.method=='GET':
@@ -568,7 +570,7 @@ with sync_playwright() as playwright:
     expect(team.get_by_role('row').filter(has_text='nuevo@example.invalid')).to_contain_text('Pendiente de activación')
     assert not admin_writes[-1][2]['active']
     team.get_by_role('button',name='Copiar enlace de activación',exact=True).click()
-    expect(team.locator('.p-admin-message')).to_contain_text(re.compile('Enlace copiado|Seleccione el enlace'))
+    expect(team.locator('section[aria-labelledby="team-admin-title"] .p-admin-message')).to_contain_text(re.compile('Enlace copiado|Seleccione el enlace'))
     audit(team,'administracion-enlace')
     team.screenshot(path=str(artifacts/'administracion-enlace-1366.png'),full_page=True)
     team.get_by_role('button',name='Ocultar enlace',exact=True).click()

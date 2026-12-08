@@ -55,3 +55,11 @@ __pycache__/
 /ui-worker/
 /ui-checks/
 **/.wrangler/
+
+
+# Received scientific files and local preparation environments stay out of git.
+/.venv-recepcion/
+/recepcion-local/
+/paquetes-locales/
+*.jks
+*.keystore

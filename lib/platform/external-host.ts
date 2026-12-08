@@ -6,17 +6,20 @@ import { safeConsultationSearch } from './presentation.ts';
 import { publicHomeHtml, publicCatalogHtml, publicSampleHtml, PUBLIC_SAMPLE_ASSETS } from './public-pages.ts';
 import { reservoirSample } from './reservoir-catalog.ts';
 import { publicSampleApi } from './public-api.ts';
+import { scientificApi } from './scientific-api.ts';
 // Cross-origin HTTPS services receive only this site's origin, never private paths.
 // OSM requires the genuine site Referer; same-origin suppressed it for map tiles.
 const privateHeaders={'Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
 /** Requests for both pages and assets must pass the gate before ASSETS.fetch. */
 export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Request):Promise<Response>}) {
   const api=createPlatformApi({...deps,cookiePath:'/'});
+  const science=deps.science?scientificApi(deps,deps.science):null;
   const dates=Array.from(new Set(deps.observations.map(row=>row.fecha))).sort();
   const ids=deps.reservoirs.map(r=>r.id);
   return async(request:Request):Promise<Response>=>{
     const url=new URL(request.url);
     if(url.pathname.startsWith('/api/public/v1/'))return publicSampleApi(request);
+    if(url.pathname.startsWith('/api/v1/procesamiento/')||url.pathname.startsWith('/api/v1/admin/entregas'))return science?science(request):new Response(JSON.stringify({error:'Recepción de productos no configurada.'}),{status:503,headers:{...privateHeaders,'Content-Type':'application/json'}});
     if(url.pathname.startsWith('/api/v1/'))return api(request);
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});
     if(url.pathname==='/'||url.pathname==='/explorar'){
@@ -35,7 +38,7 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
     }
     try {
       const user=await deps.authenticate(request);
-      if(!deps.reservoirs.some(r=>allowed(user,'view',r.id)))throw new ApiError(403,'Sin acceso a los embalses del proyecto.');
+      if(!deps.reservoirs.some(r=>allowed(user,'view',r.id))&&!(deps.science&&(await deps.science.catalog(user.reservoirs)).length))throw new ApiError(403,'Sin acceso a los embalses del proyecto.');
       // Legacy sample files belong to Amaní; new packages use /reservoirs/:id/.
       const canonical=new URL(decodeURIComponent(url.pathname).replaceAll('\\','/'),url.origin).pathname;
       if(canonical.includes('%'))throw new ApiError(400,'Ruta de recurso no válida.');

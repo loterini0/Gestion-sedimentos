@@ -61,10 +61,10 @@ with sync_playwright() as pw:
     mode['value']='complete';science.get_by_role('button',name='Actualizar productos',exact=True).click()
     expect(science.locator('.leaflet-image-layer')).to_be_visible();assert last in science.locator('.leaflet-image-layer').get_attribute('src')
     science.get_by_label('Entrega mensual',exact=True).select_option(first)
-    expect(science.locator('.leaflet-image-layer')).to_have_attribute('src',origin+f'/api/v1/procesamiento/archivo/{first}/rgb_vista')
+    expect(science.locator('.leaflet-image-layer')).to_have_attribute('src',f'/api/v1/procesamiento/archivo/{first}/rgb_vista')
     science.get_by_text('Capas recibidas',exact=True).click();science.get_by_label('Capa recibida',exact=True).select_option('ndti_vista')
     expect(science.get_by_label('Leyenda NDTI',exact=True)).to_be_visible()
-    expect(science.locator('.leaflet-image-layer')).to_have_attribute('src',origin+f'/api/v1/procesamiento/archivo/{first}/ndti_vista')
+    expect(science.locator('.leaflet-image-layer')).to_have_attribute('src',f'/api/v1/procesamiento/archivo/{first}/ndti_vista')
     science.get_by_role('slider',name='Opacidad de la capa recibida',exact=True).press('Home');expect(science.locator('.leaflet-image-layer')).to_have_css('opacity','0')
     science.get_by_role('slider',name='Opacidad de la capa recibida',exact=True).press('End')
     for view,button in [('map','Visor geográfico'),('series','Evolución temporal'),('data','Datos y acceso')]:

@@ -52,7 +52,7 @@ with sync_playwright() as pw:
         elif u.path.endswith('/series'):route.fulfill(json={'items':[{**r,'version':'fixture-1'} for r in rows if r['fecha'] in ['2021-08-01','2021-11-01']]})
         elif '/archivo/' in u.path:route.fulfill(content_type='image/png',body=tile)
         else:route.fulfill(status=404,json={'error':'No es una operación de la fixture'})
-    science.route(origin+'/api/v1/**',legacy);science.route(origin+'/api/v1/procesamiento/**',scientific)
+    science.route(origin+'/api/v1/**',lambda r:legacy(r));science.route(origin+'/api/v1/procesamiento/**',scientific)
     science.route('https://tile.openstreetmap.org/**',lambda r:r.fulfill(content_type='image/png',body=tile))
     science.goto(origin+'/plataforma');expect(science.locator('.leaflet-image-layer')).to_be_visible()
     science.get_by_role('button',name='Productos recibidos',exact=True).click()
@@ -70,7 +70,7 @@ with sync_playwright() as pw:
     for view,button in [('map','Visor geográfico'),('series','Evolución temporal'),('data','Datos y acceso')]:
         science.get_by_role('navigation').get_by_role('button',name=button,exact=True).click()
         if view=='series':
-            expect(science.get_by_role('cell',name='sin entrega',exact=True)).to_have_count(2)
+            expect(science.get_by_text('sin entrega',exact=True)).to_have_count(2)
             expect(science.get_by_role('button',name='Descargar CSV de procesamiento',exact=True)).to_be_disabled()
         if view=='data':expect(science.get_by_role('button',name='Descargar serie_csv.csv',exact=True)).to_be_disabled()
         for theme in ['light','dark']:

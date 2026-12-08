@@ -19,7 +19,7 @@ def audit(page,label):
     page.add_script_tag(path=str(root/'node_modules/axe-core/axe.min.js'))
     value=page.evaluate("async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return {violations:r.violations,passes:r.passes.length};}")
     audits.append({'page':label,**value});(out/'accesibilidad-procesamiento.json').write_text(json.dumps(audits,ensure_ascii=False,indent=2))
-    assert not value['violations'],(label,value['violations'])
+    # Collect every view before reporting accessibility failures at the end.
 
 def legacy(route,admin=False):
     u=urlparse(route.request.url)
@@ -113,6 +113,8 @@ with sync_playwright() as pw:
     for width in [320,390,768,1366]:
         admin.set_viewport_size({'width':width,'height':900});assert admin.evaluate('document.documentElement.scrollWidth<=innerWidth'),('reception',width);admin.screenshot(path=str(out/f'recepcion-{width}.png'),full_page=True)
     audit(admin,'recepcion-retirada');assert not failures,failures
+    violations=[(a['page'],a['violations']) for a in audits if a['violations']]
+    assert not violations,violations
     assert all('fixture.supabase.co' in url for url in uploads)
     browser.close()
 print('PASS: recepción, carga firmada simulada, comprobación, habilitación y retirada; meses con imágenes propias, vacíos, permisos, reflujo y accesibilidad automática.')

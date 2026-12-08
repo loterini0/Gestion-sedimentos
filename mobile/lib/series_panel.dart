@@ -43,7 +43,8 @@ class SeriesPainter extends CustomPainter {
   SeriesPainter(this.rows,this.accent,this.gridColor,this.ink);
   @override void paint(Canvas canvas,Size size){
     final values=rows.map((r)=>r.row?.value).whereType<double>().toList();if(values.isEmpty)return;
-    final low=values.reduce(math.min),high=values.reduce(math.max),span=high==low?1.0:high-low;
+    final rawLow=values.reduce(math.min),rawHigh=values.reduce(math.max),padding=math.max(rawLow.abs()*.05,.01);
+    final low=rawLow==rawHigh?rawLow-padding:rawLow,high=rawLow==rawHigh?rawHigh+padding:rawHigh,span=high-low;
     const left=62.0,top=30.0;final width=size.width-105,height=size.height-85;
     void text(String text,Offset point,{bool center=false}){final p=TextPainter(text:TextSpan(text:text,style:TextStyle(fontFamily:'IBM Plex Mono',fontSize:11,color:ink)),textDirection:TextDirection.ltr)..layout();p.paint(canvas,Offset(center?point.dx-p.width/2:point.dx,point.dy));}
     for(var i=0;i<3;i++){final y=top+i*height/2;canvas.drawLine(Offset(left,y),Offset(left+width,y),Paint()..color=gridColor..strokeWidth=1);text(valueLabel(high-i*span/2),Offset(4,y-7));}

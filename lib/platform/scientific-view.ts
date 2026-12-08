@@ -7,6 +7,10 @@ export interface ScientificView extends DeliverySummary {
  inventory:{fuente:string;numero_escenas:number;escenas:{id:string;fecha?:string}[]};
  report:{preparador:string;advertencias:string[]};gaps:string[];
 }
+export function plotDomain(values:number[]){
+ const min=Math.min(...values),max=Math.max(...values),pad=Math.max(Math.abs(min)*.05,.01);
+ return min===max?{min:min-pad,max:max+pad}:{min,max};
+}
 /** Calendar gaps remain null; never infer a measurement for an absent delivery. */
 export function monthlyPoints(rows:Observation[]){
  if(!rows.length)return[];

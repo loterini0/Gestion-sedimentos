@@ -147,7 +147,7 @@ class _ReservoirHomeState extends State<ReservoirHome> {
       ],
       if(tab==2&&!busy&&!(processing&&noScientific))SeriesPanel(rows:data.observations,variable:variable,onVariable:(v)=>setState(()=>variable=v),canExport:team&&api.user?['can_export']==true,busy:exporting,onExport:download),
       if(tab==3&&!(processing&&noScientific))...information(data),
-      const SizedBox(height:28),const Divider(),const Padding(padding:EdgeInsets.only(top:14),child:Text('Universidad Nacional de Colombia · Sede Manizales\nDatos reales de procesamiento: pendientes de integración.',style:TextStyle(fontSize:11,height:1.7))),
+      const SizedBox(height:28),const Divider(),const Padding(padding:EdgeInsets.only(top:14),child:Text('Universidad Nacional de Colombia · Sede Manizales\nDisponibilidad y calidad según la entrega consultada.',style:TextStyle(fontSize:11,height:1.7))),
     ])),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:const[
       NavigationDestination(icon:Icon(Icons.explore_outlined),selectedIcon:Icon(Icons.explore),label:'Embalses'),
       NavigationDestination(icon:Icon(Icons.map_outlined),selectedIcon:Icon(Icons.map),label:'Visor'),

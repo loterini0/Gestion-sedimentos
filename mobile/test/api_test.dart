@@ -82,13 +82,13 @@ void main(){
     final seen=<String>[];var foreign=false;
     const id='00000000-0000-0000-0000-000000000002';
     final reservoir=Reservoir.fromJson({'id':'amani','name':'Amaní','region':'Caldas'});
-    final delivery=MonthlyDelivery.fromJson({'id':id,'periodo':'2021-08-01','version':'fixture-1','tipo_dato':'demo'});
+    final delivery=MonthlyDelivery.fromJson({'id':id,'periodo':'2021-08-01','version':'demo-1.0','tipo_dato':'demo'});
     final api=ApiClient(baseUrl:'https://fixture.example.invalid',client:MockClient((r)async{
       seen.add(r.url.path);
       if(r.url.path.endsWith('/login'))return json({'access_token':'synthetic.token'});
       if(r.url.path.endsWith('/session'))return json({'user':{'reservoirs':['amani'],'can_export':true}});
       expect(r.headers['Authorization'],'Bearer synthetic.token');
-      if(r.url.path.endsWith('/entregas'))return json({'items':[{'id':id,'periodo':'2021-08-01','version':'fixture-1','tipo_dato':'demo'}]});
+      if(r.url.path.endsWith('/entregas'))return json({'items':[{'id':id,'periodo':'2021-08-01','version':'demo-1.0','tipo_dato':'demo'}]});
       if(r.url.path.endsWith('/paquete'))return json({'id':id,'reservoir':fixture['reservoir'],'periodo':'2021-08-01','version':'demo-1.0','source':'Pruebas sintéticas','products':foreign?[{'key':'rgb_vista','producto':'rgb','calidad':'valido','bounds':fixture['image']['bounds'],'url':'https://outside.invalid/rgb.png'}]:[],'boundary':null,'observations':fixture['observations']});
       if(r.url.path.endsWith('/series'))return json({'items':fixture['observations']});
       if(r.url.path.endsWith('/exportar'))return http.Response('embalse,fecha\namani,2021-08-01',200,headers:{'content-type':'text/csv'});

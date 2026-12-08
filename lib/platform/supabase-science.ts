@@ -18,7 +18,7 @@ export function supabaseScience(config:PlatformConfig,transport:typeof fetch=fet
   const base=config.SUPABASE_URL?.replace(/\/$/,'');
   async function raw(path:string,init:RequestInit={}){
     if(!base?.startsWith('https://')||!config.SUPABASE_SERVICE_ROLE_KEY)throw new ApiError(503,'Recepción no configurada.');
-    return transport(base+path,{...init,signal:AbortSignal.timeout(20000),headers:{apikey:config.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+config.SUPABASE_SERVICE_ROLE_KEY,...init.headers}});
+    return transport(base+path,{...init,signal:AbortSignal.timeout(20000),headers:{apikey:config.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+config.SUPABASE_SERVICE_ROLE_KEY,'Accept-Encoding':'identity',...init.headers}});
   }
   async function call<T>(path:string,body?:unknown):Promise<T>{
     const response=await raw(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

@@ -7,7 +7,7 @@ import {supabaseScience} from '../lib/platform/supabase-science.ts';
 import {ApiError,type ApiDependencies} from '../lib/platform/api.ts';
 import {parseObservations,observationsCsv,type Observation} from '../lib/platform/contract.ts';
 import type {Principal} from '../lib/platform/access.ts';
-import {monthlyPoints} from '../lib/platform/scientific-view.ts';
+import {monthlyPoints,plotDomain} from '../lib/platform/scientific-view.ts';
 // Synthetic scientific fixtures only. They are never uploaded to the hosted database.
 const demo=JSON.parse(await readFile(new URL('../public/platform-demo/amani.json',import.meta.url),'utf8'));
 const sha=async(bytes:Uint8Array)=>Buffer.from(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes).buffer)).toString('hex');
@@ -28,6 +28,10 @@ test('monthly package accepts partial products and identifies every absent map p
 test('calendar gaps never interpolate missing deliveries, including the final valid ISO year',()=>{
  const points=monthlyPoints([{...observations[0],fecha:'2021-11-01'},observations[0]]);assert.equal(points.length,4);assert.equal(points[1].row,null);assert.equal(points[2].row,null);
  const last=monthlyPoints([{...observations[0],fecha:'9999-12-01'}]);assert.equal(last.length,1);assert.equal(last[0].date,'9999-12-01');
+});
+test('a first single-month observation lies between matching chart axis limits',()=>{
+ for(const value of [0,0.047,0.21,-0.21,10.6]){const domain=plotDomain([value]);assert.ok(domain.min<value&&domain.max>value);assert.ok(Math.abs((value-domain.min)/(domain.max-domain.min)-.5)<1e-10);}
+ assert.deepEqual(plotDomain([1,2]),{min:1,max:2});
 });
 for(const [label,change] of Object.entries({month:{periodo:'2021-08-15'},version:{version:'../bad'},reservoir:{embalse:{...manifest.embalse,id:'../fixture'}},mixed:{observaciones:[{...observations[0],fecha:'2021-09-01'}]},duplicates:{observaciones:[observations[0],observations[0]]},ndti:{observaciones:[{...observations.find(r=>r.variable==='ndti_mediana'),valor:1.5018}]},observedWithoutInventory:{tipo_dato:'observado',observaciones:observations.map(r=>({...r,tipo_dato:'observado'}))},externalPath:{archivos:[{...manifest.archivos[0],nombre:'https://outside.invalid/data.csv'},manifest.archivos[1]]},large:{archivos:[{...manifest.archivos[0],bytes:50_000_001},manifest.archivos[1]]}}))test('package rejects '+label,()=>assert.throws(()=>parseDelivery({...manifest,...change})));
 test('GeoJSON checks coordinate order/ranges, closed rings, identity and bounded input',()=>{

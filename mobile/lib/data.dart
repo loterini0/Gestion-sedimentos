@@ -194,7 +194,7 @@ class ApiClient {
   }
   Future<DemoPackage> scientificPackage(Reservoir reservoir,MonthlyDelivery delivery)async {
     final value=await request('/api/v1/procesamiento/paquete?entrega=${delivery.id}',private:true);
-    if(value['reservoir']['id']!=reservoir.id||value['id']!=delivery.id||value['periodo']!=delivery.period)throw const FormatException('El producto no corresponde a la entrega seleccionada.');
+    if(value['reservoir']['id']!=reservoir.id||value['id']!=delivery.id||value['periodo']!=delivery.period||value['version']!=delivery.version)throw const FormatException('El producto no corresponde a la entrega seleccionada.');
     final rows=(await request('/api/v1/procesamiento/series?embalse=${Uri.encodeQueryComponent(reservoir.id)}',private:true))['items'] as List;
     final selectedRows=rows.where((r)=>r['fecha']==delivery.period).toList();
     if(selectedRows.isEmpty||selectedRows.any((r)=>r['version']!=value['version']))throw const FormatException('La versión activa cambió durante la consulta. Actualice los productos.');

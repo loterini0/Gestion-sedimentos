@@ -2,7 +2,7 @@
 import {lazy,Suspense,useEffect,useState} from 'react';
 import {VARIABLES,type Variable,type Observation} from '../../lib/platform/contract';
 import type {DeliverySummary} from '../../lib/platform/delivery-contract';
-import {monthlyPoints,type ScientificView} from '../../lib/platform/scientific-view';
+import {monthlyPoints,plotDomain,type ScientificView} from '../../lib/platform/scientific-view';
 const ScientificMap=lazy(()=>import('./ScientificMap'));
 const root='/api/v1/procesamiento/';
 const labels:Record<string,string>={rgb:'RGB',ndti:'NDTI',mascara_agua:'Máscara de agua',poligono_agua:'Contorno'};
@@ -11,7 +11,7 @@ async function get<T>(path:string,signal?:AbortSignal):Promise<T>{const r=await 
 function SeriesChart({rows}:{rows:Observation[]}){
  const points=monthlyPoints(rows),values=points.flatMap(p=>p.row?.calidad==='valido'&&p.row.valor!==null?[p.row.valor]:[]);
  if(!values.length)return <p className="p-empty">No hay valores válidos para esta variable.</p>;
- const lo=Math.min(...values),hi=Math.max(...values),span=hi-lo||1,segments:string[]=[];let current='';
+ const {min:lo,max:hi}=plotDomain(values),span=hi-lo,segments:string[]=[];let current='';
  const graph=points.map((p,i)=>({...p,x:55+i*630/Math.max(points.length-1,1),y:p.row?.calidad==='valido'&&p.row.valor!==null?135-(p.row.valor-lo)*90/span:null}));
  for(const p of graph){if(p.y===null){if(current)segments.push(current);current='';}else current+=p.x+','+p.y+' ';}if(current)segments.push(current);
  return <svg className="p-chart" viewBox="0 0 740 195" role="img" aria-label="Evolución de los productos recibidos. Las fechas sin entrega y los registros sin calidad válida interrumpen la línea.">{[45,90,135].map((y,i)=><g key={y}><line x1="55" x2="685" y1={y} y2={y} stroke="var(--p-line)"/><text x="45" y={y+5} textAnchor="end">{(hi-i*span/2).toFixed(2)}</text></g>)}{segments.map((s,i)=><polyline key={i} points={s} fill="none" stroke="var(--p-accent)" strokeWidth="2"/>)}{graph.map((p,i)=><g key={p.date}>{p.y!==null?<circle cx={p.x} cy={p.y} r="5" fill="var(--p-accent)"><title>{p.date}: {p.row?.valor}</title></circle>:<text x={p.x} y="100" textAnchor="middle">{points.length<8?'Sin dato':'×'}</text>}{i%Math.ceil(points.length/8)===0&&<text x={p.x} y="175" textAnchor="middle">{p.date.slice(0,7)}</text>}</g>)}</svg>;

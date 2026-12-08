@@ -28,12 +28,18 @@ jobs:
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps chromium
       - run: npm install --no-save --package-lock=false --ignore-scripts axe-core@4.11.0
-      - name: Comprobar interfaz en navegador
+      - name: Iniciar servidor de revisión
+        id: preview
         run: |
           npx vite preview --config deploy/cloudflare/vite.config.ts --host 127.0.0.1 --port 4173 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          python scripts/check-platform-ui.py
-          python scripts/check-science-ui.py
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
+      - name: Comprobar interfaz del portal
+        if: steps.preview.outcome == 'success'
+        run: python scripts/check-platform-ui.py
+      - name: Comprobar recepción y consulta mensual
+        if: always() && steps.preview.outcome == 'success'
+        run: python scripts/check-science-ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

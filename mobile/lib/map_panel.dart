@@ -63,7 +63,7 @@ class _MapPanelState extends State<MapPanel> {
       CheckboxListTile(value:online&&!baseFailed,title:const Text('Mapa base · OpenStreetMap'),subtitle:Text(baseFailed?'No disponible en esta conexión':'Requiere internet. No se descarga para uso sin conexión.'),onChanged:baseFailed?null:(v)=>change(()=>online=v!)),
       CheckboxListTile(value:rgb&&widget.package.hasImage,title:Text(widget.package.processing?'Mostrar capa recibida':'Imagen RGB'),onChanged:widget.package.hasImage?(v)=>change(()=>rgb=v!):null),
       CheckboxListTile(value:contour,title:const Text('Contorno de agua'),onChanged:(v)=>change(()=>contour=v!)),
-      Padding(padding:const EdgeInsets.all(12),child:Text('Opacidad RGB · ${(opacity*100).round()} %',style:mono)),
+      Padding(padding:const EdgeInsets.all(12),child:Text('${widget.package.processing?'Opacidad de la capa':'Opacidad RGB'} · ${(opacity*100).round()} %',style:mono)),
       Slider(value:opacity,label:'${(opacity*100).round()} por ciento',divisions:20,onChanged:(v)=>change(()=>opacity=v)),
       OutlinedButton(onPressed:()=>Navigator.pop(context),child:const Text('Cerrar capas')),
     ])));

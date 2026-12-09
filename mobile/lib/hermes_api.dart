@@ -47,7 +47,7 @@ class HermesClient {
             fallback = value;
             final expiry = DateTime.fromMillisecondsSinceEpoch(storedAt).add(_ttl);
             _cache[path] = _CacheEntry(value, expiry);
-            if (now.isBefore(expiry)) return value;
+            if (now.isBefore(expiry)) return value as Map<String, dynamic>;
           }
         } catch (_) {}
       }

@@ -19,7 +19,7 @@ class _SedimentosAppState extends State<SedimentosApp> {
     builder:(context,child){final media=MediaQuery.of(context),system=media.textScaler.scale(1);return MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(system>textScale?system:textScale),disableAnimations:media.disableAnimations||reducedMotion,accessibleNavigation:media.accessibleNavigation||reducedMotion),child:child!);},
     // La pantalla principal consulta directamente los productos publicados por HERMES API v1.
     // Las muestras locales quedan fuera del flujo principal y no sustituyen resultados científicos.
-    home:const HermesDashboardPage());
+    home:HermesDashboardPage(dark:dark,onTheme:()=>setState(()=>dark=!dark),onAccessibility:()=>readingOptions(context)));
   void readingOptions(BuildContext context){showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,builder:(context)=>StatefulBuilder(builder:(context,update){
     void change(VoidCallback fn){setState(fn);update((){});}
     return SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(16,0,16,24),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[

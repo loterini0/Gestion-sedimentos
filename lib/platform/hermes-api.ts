@@ -12,8 +12,16 @@ async function load(key:string,fetcher:typeof fetch,accept:string):Promise<Cache
  const existing=cache.get(key);if(existing&&existing.expires>Date.now())return existing;
  const pending=inflight.get(key);if(pending)return pending;
  const task=(async()=>{
-  const response=await fetcher(new URL(key,HERMES_BASE),{headers:{Accept:accept},signal:AbortSignal.timeout(12000),redirect:'error'});
-  if(!response.ok)throw new Error('Fuente HERMES no disponible.');
+  let response:Response|undefined;
+  for(let attempt=0;attempt<3;attempt++){
+   try{
+    response=await fetcher(new URL(key,HERMES_BASE),{headers:{Accept:accept},signal:AbortSignal.timeout(9000),redirect:'error'});
+    if(response.ok)break;
+    if(response.status<500&&response.status!==429)throw new Error('Fuente HERMES no disponible.');
+   }catch(error){if(attempt===2)throw error;}
+   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+  }
+  if(!response?.ok)throw new Error('Fuente HERMES no disponible.');
   const contentType=response.headers.get('content-type')??'';
   if(accept==='application/json'&&!contentType.toLowerCase().includes('json'))throw new Error('Respuesta HERMES no válida.');
   if(accept==='image/png'&&!contentType.toLowerCase().startsWith('image/png'))throw new Error('Capa HERMES no válida.');

@@ -1,9 +1,11 @@
 """Playwright smoke test for the authenticated HERMES dashboard integration."""
-import base64
+import base64,re
+from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 ORIGIN='http://127.0.0.1:4173'
 PNG=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+Path('ui-checks').mkdir(exist_ok=True)
 TYPES=['rgb','ndwi','ndti','ndci','sst','rf']
 BOUNDS=[[5.419,-74.956],[5.573,-74.886]]
 PALETTES={
@@ -76,10 +78,10 @@ with sync_playwright() as pw:
     frame.locator('#map').wait_for()
     for kind in TYPES:
         frame.locator('#layer').select_option(kind)
-        frame.wait_for_function("(kind)=>{const im=document.querySelector('.leaflet-image-layer');return !!im&&im.src.includes('_'+kind+'.png')}",arg=kind)
         expect(frame.locator('.leaflet-image-layer')).to_be_visible()
+        expect(frame.locator('.leaflet-image-layer')).to_have_attribute('src',re.compile('_'+kind+r'\\.png'))
     frame.locator('#layer-date').select_option('2026-10')
-    frame.wait_for_function("()=>document.querySelector('.leaflet-image-layer')?.src.includes('2026-10_')")
+    expect(frame.locator('.leaflet-image-layer')).to_have_attribute('src',re.compile('2026-10_'))
     frame.locator('#map-base').select_option('mapa')
     frame.locator('#show-water').uncheck()
     frame.locator('#show-domain').uncheck()

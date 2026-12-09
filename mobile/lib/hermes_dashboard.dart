@@ -14,8 +14,9 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   HermesReservoirData? data;
   Map<String,dynamic>? status;
   List<Map<String,dynamic>> reservoirs=[];
-  String reservoir='amani',variable='ndti_mediana',layer='rgb',layerDate='',message='';
-  bool loading=false;
+  String reservoir='amani',variable='ndti_mediana',layer='rgb',layerDate='',message='',mapBase='sat';
+  double layerOpacity=.85;
+  bool showWater=true,showDomain=true,showWatershed=false,showDam=true,loading=false;
   @override void initState(){super.initState();refresh();}
   @override void dispose(){client.dispose();super.dispose();}
   Future<void> refresh()async{
@@ -173,25 +174,41 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final dates=entries.where((e)=>e['capa']==layer).map((e)=>(e['fecha'] as String).substring(0,7)).toSet().toList()..sort((a,b)=>b.compareTo(a));
     final selectedDate=dates.contains(layerDate)?layerDate:(dates.isEmpty?'':dates.first);
     final selected=entries.where((e)=>e['capa']==layer&&e['fecha'].toString().startsWith(selectedDate)).firstOrNull;
-    if(selected==null)return const Text('No hay capas geográficas publicadas para esta selección.');
+    if(selected==null)return const TechnicalNote('No hay capas geográficas publicadas para esta selección.');
     final bounds=selected['limites'] as List;
     final south=(bounds[0][0] as num).toDouble(),west=(bounds[0][1] as num).toDouble(),north=(bounds[1][0] as num).toDouble(),east=(bounds[1][1] as num).toDouble();
     final area=LatLngBounds(LatLng(south,west),LatLng(north,east));
     final domainRings=_safeRings(d.domain),watershedRings=_safeRings(d.watershed),monthlyRings=_safeRings(d.monthlyPolygon);
-    final boundaryPoints=[...domainRings,...watershedRings,...monthlyRings].expand((ring)=>ring.outer).map((p)=>LatLng(p[1],p[0])).toList();
-    final cameraBounds=boundaryPoints.isEmpty?area:LatLngBounds.fromPoints([...boundaryPoints,LatLng(south,west),LatLng(north,east)]);
-    final polygons=[..._polygons(domainRings,Colors.teal),..._polygons(watershedRings,Colors.deepOrange),..._polygons(monthlyRings,Colors.blue)];
+    final polygons=[if(showDomain)..._polygons(domainRings,Colors.white),if(showWatershed)..._polygons(watershedRings,Colors.deepOrange),if(showWater)..._polygons(monthlyRings,Colors.cyanAccent)];
+    final reservoirInfo=reservoirs.where((r)=>r['id']==reservoir).firstOrNull??{};
+    final dam=reservoirInfo['presa'] is List?(reservoirInfo['presa'] as List):const[];
     final uri=Uri.parse(client.base).resolve(selected['url'] as String);
+    final legend=(d.layers['leyendas'] as Map?)?[layer];
+    final palette=(legend is Map?legend['paleta']:null) as List? ?? const[];
+    final legendLabel=legend is Map?legend['etiqueta'] as String? ?? layer.toUpperCase():layer.toUpperCase();
+    final colors=palette.map((v)=>Color(int.parse(v.toString().replaceFirst('#','ff'),radix:16))).toList();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       DropdownButtonFormField<String>(key:ValueKey('layer-$layer'),initialValue:layer,decoration:const InputDecoration(labelText:'Capa'),items:types.map((v)=>DropdownMenuItem(value:v,child:Text(v.toUpperCase()))).toList(),onChanged:(v){if(v!=null){setState(()=>layer=v);final nextDates=entries.where((e)=>e['capa']==v).map((e)=>(e['fecha'] as String).substring(0,7)).toSet().toList()..sort((a,b)=>b.compareTo(a));if(nextDates.isNotEmpty)_changeLayerDate(nextDates.first);}}),
       if(dates.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('layer-date-$selectedDate'),initialValue:selectedDate,decoration:const InputDecoration(labelText:'Mes de la capa'),items:dates.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)_changeLayerDate(v);}),
-      const SizedBox(height:8),SizedBox(height:300,child:FlutterMap(options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:cameraBounds,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
-        TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos'),
-        OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:.86)]),
+      DropdownButtonFormField<String>(key:ValueKey('map-base-$mapBase'),initialValue:mapBase,decoration:const InputDecoration(labelText:'Fondo del mapa'),items:const[DropdownMenuItem(value:'sat',child:Text('Satélite de alta resolución')),DropdownMenuItem(value:'mapa',child:Text('Mapa claro'))],onChanged:(v){if(v!=null)setState(()=>mapBase=v);}),
+      Wrap(spacing:12,runSpacing:4,children:[
+        FilterChip(label:const Text('Contorno del agua'),selected:showWater,onSelected:(v)=>setState(()=>showWater=v)),
+        FilterChip(label:const Text('Dominio JRC'),selected:showDomain,onSelected:(v)=>setState(()=>showDomain=v)),
+        if(d.watershed.isNotEmpty)FilterChip(label:const Text('Cuenca aportante'),selected:showWatershed,onSelected:(v)=>setState(()=>showWatershed=v)),
+        if(dam.length==2)FilterChip(label:const Text('Presa'),selected:showDam,onSelected:(v)=>setState(()=>showDam=v)),
+      ]),
+      Row(children:[const Text('Opacidad',style:TextStyle(fontSize:12)),Expanded(child:Slider(value:layerOpacity,min:.2,max:1,divisions:16,label:'${(layerOpacity*100).round()} %',onChanged:(v)=>setState(()=>layerOpacity=v))),Text('${(layerOpacity*100).round()} %',style:mono.copyWith(fontSize:11))]),
+      SizedBox(height:300,child:FlutterMap(key:ValueKey('${reservoir-${layer-${selectedDate-${mapBase-${showWater-${showDomain-${showWatershed-${showDam'),options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:area,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
+        if(mapBase=='sat')TileLayer(urlTemplate:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19)
+        else TileLayer(urlTemplate:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',subdomains:const['a','b','c','d'],userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
+        OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:layerOpacity)]),
         if(polygons.isNotEmpty)PolygonLayer(polygons:polygons),
+        if(showDam&&dam.length==2)CircleLayer(circles:[CircleMarker(point:LatLng((dam[0] as num).toDouble(),(dam[1] as num).toDouble()),radius:7,color:Colors.red,borderColor:Colors.white,borderStrokeWidth:2)]),
       ])),
+      if(layer=='rgb')const Text('Color natural · bandas B04, B03 y B02',style:TextStyle(fontSize:11)),
+      if(colors.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(legendLabel,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600)),Container(height:10,decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),gradient:LinearGradient(colors:colors))),if(legend is Map)Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('${legend['min']??''}',style:mono.copyWith(fontSize:10)),Text('${legend['max']??''}',style:mono.copyWith(fontSize:10))]) ])),
       if(d.monthlyPolygon.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('No hay un polígono mensual publicado para este periodo.',style:TextStyle(fontSize:11))),
-      Text('${layer.toUpperCase()} · ${selected['fecha']} · ${layer=='ndti'?'Indicador relativo, sin calibrar':layer=='sst'?'Estimado, sin calibrar':'Capa publicada por HERMES'} · Fuente HERMES API v1 · contornos del embalse, cuenca y polígonos mensuales',style:const TextStyle(fontSize:11,height:1.6)),
+      Text('${layer.toUpperCase()} · ${selected['fecha']} · ${layer=='ndti'?'Indicador relativo, sin calibrar':layer=='sst'?'Estimado, sin calibrar':'Capa publicada por HERMES'} · Fuente HERMES API v1',style:const TextStyle(fontSize:11,height:1.6)),
     ]);
   }
 }

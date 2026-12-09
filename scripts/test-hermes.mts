@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {hermesPublicApi} from '../lib/platform/hermes-api.ts';
+const request=(path:string,method='GET')=>new Request('https://example.test/api/public/v1/hermes/'+path,{method});
+test('HERMES exposes only the allowlisted public JSON resources',async()=>{
+ let calls=0;
+ const fetcher=(async()=>{calls++;return Response.json({esquema:'hermes-api/v1',embalses:[]});}) as typeof fetch;
+ const ok=await hermesPublicApi(request('catalogo'),fetcher);assert.equal(ok.status,200);assert.equal((await ok.json() as {esquema:string}).esquema,'hermes-api/v1');
+ assert.equal((await hermesPublicApi(request('amani/../../secret.json'),fetcher)).status,404);
+ assert.equal((await hermesPublicApi(request('amani/secret.json'),fetcher)).status,404);
+ assert.equal(calls,1);
+});
+test('HERMES proxy caches successful requests for one hour',async()=>{
+ let calls=0;
+ const fetcher=(async()=>{calls++;return Response.json({revision:calls});}) as typeof fetch;
+ const first=await hermesPublicApi(request('estado'),fetcher),second=await hermesPublicApi(request('estado'),fetcher);
+ assert.equal((await first.json() as {revision:number}).revision,1);
+ assert.equal((await second.json() as {revision:number}).revision,1);
+ assert.equal(calls,1);assert.match(second.headers.get('cache-control')??'',/s-maxage=3600/);
+});
+test('HERMES proxy rejects invalid methods and unlisted raster paths',async()=>{
+ const fetcher=(async()=>{throw new Error('must not fetch');}) as typeof fetch;
+ assert.equal((await hermesPublicApi(request('estado','POST'),fetcher)).status,405);
+ assert.equal((await hermesPublicApi(new Request('https://example.test/api/public/v1/hermes/amani/asset?path=amani%2Fcapas%2F2026-01_ndti.tif'),fetcher)).status,404);
+});
+test('HERMES layer manifests rewrite only known PNG assets to same-origin proxy URLs',async()=>{
+ const payload={capas:[{capa:'ndti',url:'amani/capas/2026-01_ndti.png'},{capa:'evil',url:'https://evil.invalid/x.png'}]};
+ const fetcher=(async()=>new Response(JSON.stringify(payload),{headers:{'Content-Type':'application/json'}})) as typeof fetch;
+ const response=await hermesPublicApi(request('amani/capas.json'),fetcher);
+ const value=await response.json() as {capas:{url:string}[]};
+ assert.equal(value.capas[0].url,'/api/public/v1/hermes/amani/asset?path=amani%2Fcapas%2F2026-01_ndti.png');
+ assert.equal(value.capas[1].url,'https://evil.invalid/x.png');
+});

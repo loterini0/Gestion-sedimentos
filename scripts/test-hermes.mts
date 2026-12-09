@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {hermesPublicApi} from '../lib/platform/hermes-api.ts';
+import {hermesDashboardHtml} from '../lib/platform/hermes-pages.ts';
 const request=(path:string,method='GET')=>new Request('https://example.test/api/public/v1/hermes/'+path,{method});
 test('HERMES exposes only the allowlisted public JSON resources',async()=>{
  let calls=0;
@@ -31,3 +32,5 @@ test('HERMES layer manifests rewrite only known PNG assets to same-origin proxy 
  assert.equal(value.capas[0].url,'/api/public/v1/hermes/amani/asset?path=amani%2Fcapas%2F2026-01_ndti.png');
  assert.equal(value.capas[1].url,'https://evil.invalid/x.png');
 });
+
+test('HERMES dashboard is public and documents scientific quality rules',()=>{const html=hermesDashboardHtml();assert.match(html,/Resultados científicos publicados/);assert.match(html,/Estimado, sin calibrar/);assert.match(html,/Los registros no válidos no se grafican/);assert.match(html,/Dashboard HERMES completo/);});

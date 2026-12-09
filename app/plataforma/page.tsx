@@ -60,6 +60,12 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
     try{await navigator.clipboard.writeText(url.href);setShareStatus('Enlace copiado. Solo pueden abrirlo las cuentas autorizadas.');}
     catch{setShareStatus('La consulta está guardada en la dirección de esta página. Puede copiarla desde su navegador.');}
   }
+  async function currentSession(signal?:AbortSignal){
+    const response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store',signal});
+    const body=await response.json() as {error:string;user:Session};
+    if(!response.ok)throw Error(body.error);
+    return body.user;
+  }
   async function teamData(signal?:AbortSignal,preferred?:string|null){
       const response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store',signal});const body=await response.json() as {error:string;user:Session};if(!response.ok)throw Error(body.error);
       const nextSession=body.user as Session;
@@ -81,10 +87,9 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
   useEffect(()=>{
     if(!externalHost)return;
     const controller=new AbortController();datasetRequest.current=controller;
-    const query=new URLSearchParams(window.location.search);
-    teamData(controller.signal,query.get('embalse')).then(data=>{if(!controller.signal.aborted)applyDataset(data,query.get('mes')??undefined);}).catch(()=>{if(!controller.signal.aborted)window.location.replace('/login');});
+    currentSession(controller.signal).then(user=>{if(!controller.signal.aborted){setSession(user);setDatasetBusy(false);}}).catch(()=>{if(!controller.signal.aborted)window.location.replace('/login');});
     return()=>{controller.abort();datasetRequest.current?.abort();};
-  },[externalHost,applyDataset]);
+  },[externalHost]);
   async function changeReservoir(id:string){
     if(!reservoirs.some(r=>r.id===id)||id===reservoirId)return;
     datasetRequest.current?.abort();const controller=new AbortController();datasetRequest.current=controller;setDatasetBusy(true);setError('');
@@ -96,7 +101,7 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
     try{
       const response=await fetch('/api/v1/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
       const body=await response.json() as {error:string};if(!response.ok)throw Error(body.error);
-      const data=await teamData();applyDataset(data,date);setPassword('');setShowLogin(false);
+      if(externalHost){setSession(await currentSession());setDatasetBusy(false);}else{const data=await teamData();applyDataset(data,date);}setPassword('');setShowLogin(false);
     }catch(e){setError(e instanceof Error?e.message:'No se pudo iniciar sesión.');}finally{setBusy(false);}
   }
   async function logout(){try{const response=await fetch('/api/v1/logout',{method:'POST',credentials:'same-origin'});if(!response.ok)throw Error();setSession(null);setRows(demo);setPassword('');setError('');if(externalHost)window.location.replace('/');}catch{setError('No se pudo cerrar la sesión. Inténtelo de nuevo.');}}

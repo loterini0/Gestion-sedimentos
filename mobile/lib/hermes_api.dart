@@ -24,7 +24,12 @@ class HermesClient {
   bool _validPayload(String path, dynamic value) {
     if (value is! Map<String, dynamic>) return false;
     final geo = path.endsWith('.geojson') || (path.endsWith('/poligonos.json') && value['type'] == 'FeatureCollection');
-    return geo ? value['type'] == 'FeatureCollection' : value['esquema'] == 'hermes-api/v1';
+    if (geo) return value['type'] == 'FeatureCollection';
+    if (value.containsKey('esquema') && value['esquema'] != 'hermes-api/v1') return false;
+    if (path.endsWith('/resumen.json')) return value['embalse'] is Map<String, dynamic>;
+    if (path.endsWith('/serie_mensual.json') || path.endsWith('/serie_escena.json')) return value['registros'] is List;
+    if (path.endsWith('/capas.json')) return value['capas'] is List;
+    return true;
   }
   Future<Map<String, dynamic>> _json(String path) async {
     final now = DateTime.now();

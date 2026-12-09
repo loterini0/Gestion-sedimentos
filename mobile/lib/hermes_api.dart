@@ -32,7 +32,7 @@ class HermesClient {
     if (cached != null && now.isBefore(cached.expires)) return cached.value;
     final existing = _pending[path];
     if (existing != null) return existing;
-    final task = () async {
+    final Future<Map<String, dynamic>> task = (() async {
       SharedPreferences? prefs;
       try { prefs = await SharedPreferences.getInstance(); } catch (_) {}
       final storageKey = 'hermes.v1:$path';
@@ -68,7 +68,7 @@ class HermesClient {
         if (!_validPayload(path, decoded)) throw const FormatException('La respuesta no cumple el contrato de datos HERMES.');
         _cache[path] = _CacheEntry(decoded, DateTime.now().add(_ttl));
         if (prefs != null) { try { await prefs.setString(storageKey, jsonEncode(decoded)); await prefs.setInt('$storageKey:savedAt', now.millisecondsSinceEpoch); } catch (_) {} }
-        return decoded;
+        return decoded as Map<String, dynamic>;
       } catch (_) {
         if (fallback != null) {
           lastFetchWasStale = true;
@@ -76,7 +76,7 @@ class HermesClient {
         }
         rethrow;
       }
-    }();
+    })();
     _pending[path] = task;
     try { return await task; } finally { _pending.remove(path); }
   }

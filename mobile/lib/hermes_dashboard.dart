@@ -56,7 +56,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   }
   Widget _qualityBanner(HermesReservoirData d){
     final latest=d.summary['ultima_escena'] as Map<String,dynamic>? ?? {};
-    final valid=d.summary['ultima_escena_valida'] as Map<String,dynamic>???{};
+    final valid=d.summary['ultima_escena_valida'] as Map<String,dynamic>? ??{};
     final quality=latest['calidad']??'sin_dato';
     return TechnicalNote('Última escena: ${date(latest['fecha'])} · ${quality.toString().replaceAll('_',' ')}. Última escena válida: ${date(valid['fecha'])}. No se presenta una escena parcial o no válida como medición confiable.');
   }
@@ -72,6 +72,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     ]))));
   }
   Widget _series(HermesReservoirData d){
+    final colors=Theme.of(context).colorScheme;
     final records=((d.monthly['registros'] as List?)??const[]).whereType<Map<String,dynamic>>().where((r)=>r['variable']==variable).toList()..sort((a,b)=>(a['fecha'] as String).compareTo(b['fecha'] as String));
     final vars=(d.monthly['registros'] as List? ?? const[]).whereType<Map<String,dynamic>>().map((r)=>r['variable'] as String).toSet().toList()..sort();
     if(!vars.contains(variable)&&vars.isNotEmpty)variable=vars.first;
@@ -82,12 +83,12 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         SizedBox(height:220,child:CustomPaint(size:const Size(double.infinity,220),painter:_HermesChart(records,colors.primary,colors.outlineVariant))),
         const Text('Los meses no válidos se excluyen; los parciales se muestran con marcador hueco. No se interpolan los vacíos.',style:TextStyle(fontSize:11,height:1.5)),
       ]))),
-      const SizedBox(height:8),for(final row in rows.reversed.take(12))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['unidad'] as String???'',style:const TextStyle(fontSize:11)),const SizedBox(width:8),Text(row['calidad'] as String???'',style:const TextStyle(fontSize:10))])),
+      const SizedBox(height:8),for(final row in rows.reversed.take(12))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),const SizedBox(width:8),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))])),
     ]);
   }
   Widget _map(HermesReservoirData d){
     final entries=(d.layers['capas'] as List? ?? const[]).whereType<Map<String,dynamic>>().toList();
-    final types=entries.map((e)=>e['capa'] as String???'').where((s)=>s.isNotEmpty).toSet().toList()..sort();
+    final types=entries.map((e)=>e['capa'] as String? ??'').where((s)=>s.isNotEmpty).toSet().toList()..sort();
     if(!types.contains(layer)&&types.isNotEmpty)layer=types.first;
     final dates=entries.where((e)=>e['capa']==layer).map((e)=>(e['fecha'] as String).substring(0,7)).toSet().toList()..sort((a,b)=>b.compareTo(a));
     final selected=entries.where((e)=>e['capa']==layer&&e['fecha'].toString().startsWith(dates.isEmpty?'':dates.first)).firstOrNull;

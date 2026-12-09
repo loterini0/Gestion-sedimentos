@@ -39,7 +39,7 @@ test('HERMES dashboard is public and documents scientific quality rules',()=>{co
 test('HERMES proxy retries transient upstream failures before returning an error',async()=>{
  let calls=0;
  const fetcher=(async()=>{calls++;return calls<3?new Response('busy',{status:503}):Response.json({esquema:'hermes-api/v1',embalses:[]});}) as typeof fetch;
- const response=await hermesPublicApi(request('catalogo'),fetcher);
+ const response=await hermesPublicApi(request('betania/resumen.json'),fetcher);
  assert.equal(response.status,200);assert.equal(calls,3);
 });
 

@@ -60,12 +60,12 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
     try{await navigator.clipboard.writeText(url.href);setShareStatus('Enlace copiado. Solo pueden abrirlo las cuentas autorizadas.');}
     catch{setShareStatus('La consulta está guardada en la dirección de esta página. Puede copiarla desde su navegador.');}
   }
-  async function currentSession(signal?:AbortSignal){
+  const currentSession=useCallback(async(signal?:AbortSignal)=>{
     const response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store',signal});
     const body=await response.json() as {error:string;user:Session};
     if(!response.ok)throw Error(body.error);
     return body.user;
-  }
+  },[]);
   async function teamData(signal?:AbortSignal,preferred?:string|null){
       const response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store',signal});const body=await response.json() as {error:string;user:Session};if(!response.ok)throw Error(body.error);
       const nextSession=body.user as Session;
@@ -89,7 +89,7 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
     const controller=new AbortController();datasetRequest.current=controller;
     currentSession(controller.signal).then(user=>{if(!controller.signal.aborted){setSession(user);setDatasetBusy(false);}}).catch(()=>{if(!controller.signal.aborted)window.location.replace('/login');});
     return()=>{controller.abort();datasetRequest.current?.abort();};
-  },[externalHost]);
+  },[externalHost,currentSession]);
   async function changeReservoir(id:string){
     if(!reservoirs.some(r=>r.id===id)||id===reservoirId)return;
     datasetRequest.current?.abort();const controller=new AbortController();datasetRequest.current=controller;setDatasetBusy(true);setError('');

@@ -17,14 +17,15 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   @override void initState(){super.initState();refresh();}
   @override void dispose(){client.dispose();super.dispose();}
   Future<void> refresh()async{
+    client.lastFetchWasStale=false;
     setState(()=>loading=true);
     try{
-      final values=await Future.wait([client.status(),client.reservoir(reservoir)]);
+      final values=await Future.wait([client.status().catchError((_) => <String,dynamic>{'exito':false}),client.reservoir(reservoir)]);
       if(!mounted)return;
       setState(()=>status=values[0] as Map<String,dynamic>);
       final next=values[1] as HermesReservoirData;
       setState(()=>data=next);
-      if(status?['exito']==false){setState(()=>message='Actualización pendiente. Se muestran los últimos datos disponibles.');}
+      if(status?['exito']==false||client.lastFetchWasStale){setState(()=>message='Actualización pendiente. Se muestran los últimos datos guardados en este dispositivo.');}
       else setState(()=>message='');
     }catch(e){if(mounted)setState(()=>message=data==null?'No se pudo consultar HERMES. Compruebe su conexión e intente de nuevo.':'No fue posible actualizar. Se conserva la última consulta cargada.');}
     finally{if(mounted)setState(()=>loading=false);}

@@ -3,6 +3,7 @@ import base64
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
+Path('ui-checks').mkdir(exist_ok=True)
 ORIGIN='http://127.0.0.1:4173'
 PNG=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
 TYPES=['rgb','ndwi','ndti','ndci','sst','rf']

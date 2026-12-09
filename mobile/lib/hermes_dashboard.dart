@@ -183,7 +183,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final polygons=[..._polygons(domainRings,Colors.teal),..._polygons(watershedRings,Colors.deepOrange),..._polygons(monthlyRings,Colors.blue)];
     final uri=Uri.parse(client.base).resolve(selected['url'] as String);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      DropdownButtonFormField<String>(key:ValueKey('layer-$layer'),initialValue:layer,decoration:const InputDecoration(labelText:'Capa'),items:types.map((v)=>DropdownMenuItem(value:v,child:Text(v.toUpperCase()))).toList(),onChanged:(v){if(v!=null)setState(()=>layer=v);}),
+      DropdownButtonFormField<String>(key:ValueKey('layer-$layer'),initialValue:layer,decoration:const InputDecoration(labelText:'Capa'),items:types.map((v)=>DropdownMenuItem(value:v,child:Text(v.toUpperCase()))).toList(),onChanged:(v){if(v!=null){setState(()=>layer=v);final nextDates=entries.where((e)=>e['capa']==v).map((e)=>(e['fecha'] as String).substring(0,7)).toSet().toList()..sort((a,b)=>b.compareTo(a));if(nextDates.isNotEmpty)_changeLayerDate(nextDates.first);}}),
       if(dates.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('layer-date-$selectedDate'),initialValue:selectedDate,decoration:const InputDecoration(labelText:'Mes de la capa'),items:dates.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)_changeLayerDate(v);}),
       const SizedBox(height:8),SizedBox(height:300,child:FlutterMap(options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:cameraBounds,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
         TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos'),

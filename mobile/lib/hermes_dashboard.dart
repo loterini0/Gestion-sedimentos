@@ -157,6 +157,15 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   Map<String,dynamic> _polygonCollection(Map<String,dynamic> value){if(value['type']=='FeatureCollection')return value;final nested=value['geojson'];if(nested is Map<String,dynamic> && nested['type']=='FeatureCollection')return nested;final features=value['features']??value['poligonos'];if(features is List&&features.isNotEmpty&&features.every((e)=>e is Map&&e['type']=='Feature'))return {'type':'FeatureCollection','features':features};return const <String,dynamic>{};}
   List<MapRing> _safeRings(Map<String,dynamic> geo){try{return parseBoundary(geo);}catch(_){return const [];}}
   List<Polygon> _polygons(List<MapRing> rings,Color color)=>rings.map((ring)=>Polygon(points:ring.outer.map((p)=>LatLng(p[1],p[0])).toList(),holePointsList:ring.holes.map((hole)=>hole.map((p)=>LatLng(p[1],p[0])).toList()).toList(),color:color.withValues(alpha:.045),borderColor:color,borderStrokeWidth:1.5)).toList();
+  Future<void> _changeLayerDate(String period) async {
+    setState(()=>layerDate=period);
+    try {
+      final geo=await client.polygon(reservoir,period);
+      if(mounted&&data!=null)setState(()=>data=data!.withMonthlyPolygon(geo));
+    } catch (_) {
+      if(mounted&&data!=null)setState(()=>data=data!.withMonthlyPolygon({}));
+    }
+  }
   Widget _map(HermesReservoirData d){
     final entries=(d.layers['capas'] as List? ?? const[]).whereType<Map<String,dynamic>>().toList();
     final types=entries.map((e)=>e['capa'] as String? ??'').where((s)=>s.isNotEmpty).toSet().toList()..sort();
@@ -168,19 +177,20 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final bounds=selected['limites'] as List;
     final south=(bounds[0][0] as num).toDouble(),west=(bounds[0][1] as num).toDouble(),north=(bounds[1][0] as num).toDouble(),east=(bounds[1][1] as num).toDouble();
     final area=LatLngBounds(LatLng(south,west),LatLng(north,east));
-    final domainRings=_safeRings(d.domain),watershedRings=_safeRings(d.watershed),monthlyRings=_safeRings(_polygonCollection(d.polygons));
+    final domainRings=_safeRings(d.domain),watershedRings=_safeRings(d.watershed),monthlyRings=_safeRings(d.monthlyPolygon);
     final boundaryPoints=[...domainRings,...watershedRings,...monthlyRings].expand((ring)=>ring.outer).map((p)=>LatLng(p[1],p[0])).toList();
     final cameraBounds=boundaryPoints.isEmpty?area:LatLngBounds.fromPoints([...boundaryPoints,LatLng(south,west),LatLng(north,east)]);
     final polygons=[..._polygons(domainRings,Colors.teal),..._polygons(watershedRings,Colors.deepOrange),..._polygons(monthlyRings,Colors.blue)];
     final uri=Uri.parse(client.base).resolve(selected['url'] as String);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       DropdownButtonFormField<String>(key:ValueKey('layer-$layer'),initialValue:layer,decoration:const InputDecoration(labelText:'Capa'),items:types.map((v)=>DropdownMenuItem(value:v,child:Text(v.toUpperCase()))).toList(),onChanged:(v){if(v!=null)setState(()=>layer=v);}),
-      if(dates.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('layer-date-$selectedDate'),initialValue:selectedDate,decoration:const InputDecoration(labelText:'Mes de la capa'),items:dates.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>layerDate=v);}),
+      if(dates.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('layer-date-$selectedDate'),initialValue:selectedDate,decoration:const InputDecoration(labelText:'Mes de la capa'),items:dates.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)_changeLayerDate(v);}),
       const SizedBox(height:8),SizedBox(height:300,child:FlutterMap(options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:cameraBounds,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
         TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos'),
         OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:.86)]),
         if(polygons.isNotEmpty)PolygonLayer(polygons:polygons),
       ])),
+      if(d.monthlyPolygon.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('No hay un polígono mensual publicado para este periodo.',style:TextStyle(fontSize:11))),
       Text('${layer.toUpperCase()} · ${selected['fecha']} · ${layer=='ndti'?'Indicador relativo, sin calibrar':layer=='sst'?'Estimado, sin calibrar':'Capa publicada por HERMES'} · Fuente HERMES API v1 · contornos del embalse, cuenca y polígonos mensuales',style:const TextStyle(fontSize:11,height:1.6)),
     ]);
   }

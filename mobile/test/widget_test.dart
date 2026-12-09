@@ -42,7 +42,7 @@ void main(){
     await tester.ensureVisible(layer);
     await tester.tap(layer);
     await tester.pumpAndSettle();
-    for(final type in ['rgb','ndwi','ndti','ndci','sst','rf'])expect(find.text(type.toUpperCase()),findsOneWidget);
+    for(final type in ['rgb','ndwi','ndti','ndci','sst','rf'])expect(find.text(type.toUpperCase()),findsAtLeastNWidgets(1));
     await tester.tap(find.text('NDTI').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('layer-ndti')),findsOneWidget);

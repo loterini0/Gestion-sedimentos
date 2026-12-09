@@ -12,7 +12,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   late final HermesClient client=HermesClient();
   HermesReservoirData? data;
   Map<String,dynamic>? status;
-  String reservoir='amani',variable='ndti_mediana',layer='rgb',message='';
+  String reservoir='amani',variable='ndti_mediana',layer='rgb',layerDate='',message='';
   bool loading=false;
   @override void initState(){super.initState();refresh();}
   @override void dispose(){client.dispose();super.dispose();}
@@ -37,7 +37,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     return Scaffold(appBar:AppBar(title:const Text('Resultados HERMES'),actions:[IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():Text(message)):ListView(padding:const EdgeInsets.all(16),children:[
       const Text('OBSERVACIÓN SATELITAL · API V1',style:TextStyle(fontSize:11,letterSpacing:1.2)),const SizedBox(height:12),
       const Text('Resultados científicos publicados',style:TextStyle(fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:16),
-      DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:const[DropdownMenuItem(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem(value:'betania',child:Text('Betania · Huila'))],onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;});refresh();}),
+      DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:const[DropdownMenuItem(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem(value:'betania',child:Text('Betania · Huila'))],onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),
       if(message.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:TechnicalNote(message)),
       const SizedBox(height:12),Text(d.summary['embalse']?['nombre'] as String? ?? reservoir,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
       Text('Datos generados: ${d.generatedUtc} UTC',style:mono.copyWith(fontSize:11,color:colors.onSurfaceVariant)),
@@ -141,7 +141,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         SizedBox(height:220,child:CustomPaint(size:const Size(double.infinity,220),painter:_HermesChart(records,colors.primary,colors.outlineVariant))),
         const Text('Los meses no válidos se excluyen; los parciales se muestran con marcador hueco. No se interpolan los vacíos.',style:TextStyle(fontSize:11,height:1.5)),
       ]))),
-      const SizedBox(height:8),for(final row in rows.reversed.take(12))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),const SizedBox(width:8),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))])),
+      const SizedBox(height:8),for(final row in rows.reversed.take(12))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),const SizedBox(width:8),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4))])),
     ]);
   }
   Widget _map(HermesReservoirData d){
@@ -149,7 +149,8 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final types=entries.map((e)=>e['capa'] as String? ??'').where((s)=>s.isNotEmpty).toSet().toList()..sort();
     if(!types.contains(layer)&&types.isNotEmpty)layer=types.first;
     final dates=entries.where((e)=>e['capa']==layer).map((e)=>(e['fecha'] as String).substring(0,7)).toSet().toList()..sort((a,b)=>b.compareTo(a));
-    final selected=entries.where((e)=>e['capa']==layer&&e['fecha'].toString().startsWith(dates.isEmpty?'':dates.first)).firstOrNull;
+    final selectedDate=dates.contains(layerDate)?layerDate:(dates.isEmpty?'':dates.first);
+    final selected=entries.where((e)=>e['capa']==layer&&e['fecha'].toString().startsWith(selectedDate)).firstOrNull;
     if(selected==null)return const Text('No hay capas geográficas publicadas para esta selección.');
     final bounds=selected['limites'] as List;
     final south=(bounds[0][0] as num).toDouble(),west=(bounds[0][1] as num).toDouble(),north=(bounds[1][0] as num).toDouble(),east=(bounds[1][1] as num).toDouble();
@@ -157,6 +158,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final uri=Uri.parse(client.base).resolve(selected['url'] as String);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       DropdownButtonFormField<String>(key:ValueKey('layer-$layer'),initialValue:layer,decoration:const InputDecoration(labelText:'Capa'),items:types.map((v)=>DropdownMenuItem(value:v,child:Text(v.toUpperCase()))).toList(),onChanged:(v){if(v!=null)setState(()=>layer=v);}),
+      if(dates.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('layer-date-$selectedDate'),initialValue:selectedDate,decoration:const InputDecoration(labelText:'Mes de la capa'),items:dates.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>layerDate=v);}),
       const SizedBox(height:8),SizedBox(height:300,child:FlutterMap(options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:area,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
         TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos'),
         OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:.86)]),

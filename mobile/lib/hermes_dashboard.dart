@@ -29,7 +29,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     }catch(e){if(mounted)setState(()=>message=data==null?'No se pudo consultar HERMES. Compruebe su conexión e intente de nuevo.':'No fue posible actualizar. Se conserva la última consulta cargada.');}
     finally{if(mounted)setState(()=>loading=false);}
   }
-  String value(dynamic v)=>v is num?v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'),'').replaceFirst(RegExp(r'\.,'').replaceAll('.',','):'—';
+  String value(dynamic v)=>v is num?v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'),'').replaceFirst(RegExp(r'\.$'),'').replaceAll('.',','):'—';
   String date(dynamic v)=>v is String&&v.length>=10?v.substring(0,10):'Sin fecha';
   @override Widget build(BuildContext context){
     final d=data,colors=Theme.of(context).colorScheme;

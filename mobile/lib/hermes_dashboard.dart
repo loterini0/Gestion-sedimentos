@@ -6,9 +6,10 @@ import 'data.dart';
 import 'theme.dart';
 
 class HermesDashboardPage extends StatefulWidget {
-  const HermesDashboardPage({super.key,this.client,this.networkLayers=true});
+  const HermesDashboardPage({super.key,this.client,this.networkLayers=true,this.onAccessibility,this.onTheme,this.dark=false});
   final HermesClient? client;
-  final bool networkLayers;
+  final bool networkLayers,dark;
+  final VoidCallback? onAccessibility,onTheme;
   @override State<HermesDashboardPage> createState()=>_HermesDashboardPageState();
 }
 class _HermesDashboardPageState extends State<HermesDashboardPage> {
@@ -42,7 +43,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   @override Widget build(BuildContext context){
     final d=data,colors=Theme.of(context).colorScheme;
     final reservoirOptions=reservoirs.isEmpty?const[DropdownMenuItem<String>(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem<String>(value:'betania',child:Text('Betania · Huila'))]:reservoirs.map((r)=>DropdownMenuItem<String>(value:r['id'] as String,child:Text('${r['nombre']} · ${r['region']}'))).toList();
-    return Scaffold(appBar:AppBar(title:const Text('Gestión de sedimentos'),actions:[IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():const Text('Los resultados publicados no están disponibles temporalmente.')):ListView(padding:const EdgeInsets.all(16),children:[
+    return Scaffold(appBar:AppBar(title:const Text('Gestión de sedimentos'),actions:[if(widget.onTheme!=null)IconButton(tooltip:widget.dark?'Activar modo claro':'Activar modo oscuro',onPressed:widget.onTheme,icon:Icon(widget.dark?Icons.light_mode:Icons.dark_mode)),if(widget.onAccessibility!=null)IconButton(tooltip:'Opciones de accesibilidad',onPressed:widget.onAccessibility,icon:const Icon(Icons.accessibility_new)),IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():const Text('Los resultados publicados no están disponibles temporalmente.')):ListView(padding:const EdgeInsets.all(16),children:[
       const Text('OBSERVACIÓN SATELITAL · API V1',style:TextStyle(fontSize:11,letterSpacing:1.2)),const SizedBox(height:12),
       const Text('Resultados científicos publicados',style:TextStyle(fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:16),
       DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:reservoirOptions,onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),

@@ -33,4 +33,4 @@ test('HERMES layer manifests rewrite only known PNG assets to same-origin proxy 
  assert.equal(value.capas[1].url,'https://evil.invalid/x.png');
 });
 
-test('HERMES dashboard is public and documents scientific quality rules',()=>{const html=hermesDashboardHtml();assert.match(html,/Observación satelital de embalses/);assert.match(html,/Estimado, sin calibrar/);assert.match(html,/Los registros no válidos no se grafican/);assert.match(html,/Dashboard HERMES completo/);});
+test('HERMES dashboard is public and documents scientific quality rules',()=>{const html=hermesDashboardHtml();assert.match(html,/Observación satelital de embalses/);assert.match(html,/Estimado, sin calibrar/);assert.match(html,/r\.tipo_dato==='estimado_no_calibrado'/);assert.match(html,/Los registros no válidos no se grafican/);assert.match(html,/Dashboard HERMES completo/);});

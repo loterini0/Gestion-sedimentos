@@ -1,7 +1,8 @@
 const HERMES_BASE='https://ojaco12.github.io/hermes-monitor/api/v1/';
 const RESERVOIRS=new Set(['amani','betania']);
 const JSON_RESOURCES=new Set(['resumen.json','serie_mensual.json','serie_escena.json','alertas.json','capas.json','poligonos.json','dominio.geojson','bitacora.json','cuenca.geojson','cuenca_bosque.json','clasificador.json']);
-const ASSET_PATH=/^(amani|betania)\/capas\/\d{4}-\d{2}_(?:rgb|ndti|ndwi|ndci|rf|sst)\.png$/;\nconst POLYGON_PERIOD=/^\\d{4}-\\d{2}\\.geojson$/;
+const ASSET_PATH=/^(amani|betania)\/capas\/\d{4}-\d{2}_(?:rgb|ndti|ndwi|ndci|rf|sst)\.png$/;
+const POLYGON_PERIOD=/^\\d{4}-\\d{2}\\.geojson$/;
 const TTL=60*60*1000, STALE=24*60*60*1000, MAX_BYTES=15*1024*1024;
 type Cached={body:ArrayBuffer;contentType:string;expires:number;staleUntil:number};
 const cache=new Map<string,Cached>();
@@ -58,7 +59,9 @@ export async function hermesPublicApi(request:Request,fetcher:typeof fetch=fetch
    if(!JSON_RESOURCES.has(resource))return jsonError('Recurso no disponible.',404);
    key=reservoir+'/'+resource;
   }
- }else if(parts.length===7&&RESERVOIRS.has(parts[4])&&parts[5]==='poligono'&&POLYGON_PERIOD.test(parts[6])){\n  key=parts[4]+'/poligonos/'+parts[6];\n }else return jsonError('Recurso no disponible.',404);
+ }else if(parts.length===7&&RESERVOIRS.has(parts[4])&&parts[5]==='poligono'&&POLYGON_PERIOD.test(parts[6])){
+  key=parts[4]+'/poligonos/'+parts[6];
+ }else return jsonError('Recurso no disponible.',404);
  try{
   const item=await load(key,fetcher,accept);
   const body=accept==='application/json'&&key.endsWith('/capas.json')

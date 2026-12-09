@@ -205,6 +205,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         if(widget.networkLayers&&mapBase=='mapa')TileLayer(urlTemplate:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',subdomains:const['a','b','c','d'],userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
         if(widget.networkLayers)OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:layerOpacity)]),
         if(polygons.isNotEmpty)PolygonLayer(polygons:polygons),
+        RichAttributionWidget(attributions:[TextSourceAttribution(mapBase=='sat'?'Fondo: Esri, Maxar, Earthstar Geographics':'© OpenStreetMap · © CARTO')]),
         if(showDam&&dam.length==2)CircleLayer(circles:[CircleMarker(point:LatLng((dam[0] as num).toDouble(),(dam[1] as num).toDouble()),radius:7,color:Colors.red,borderColor:Colors.white,borderStrokeWidth:2)]),
       ])),
       if(layer=='rgb')const Text('Color natural · bandas B04, B03 y B02',style:TextStyle(fontSize:11)),

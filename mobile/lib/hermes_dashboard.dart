@@ -29,9 +29,9 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       setState(()=>reservoirs=((catalog['embalses'] as List?)??const[]).whereType<Map<String,dynamic>>().toList());
       final next=values[2] as HermesReservoirData;
       setState(()=>data=next);
-      if(status?['exito']==false||client.lastFetchWasStale){setState(()=>message='Actualización pendiente. Se muestran los últimos datos guardados en este dispositivo.');}
+      if(status?['exito']==false||client.lastFetchWasStale){setState(()=>message='');}
       else setState(()=>message='');
-    }catch(e){if(mounted)setState(()=>message=data==null?'No se pudo consultar HERMES. Compruebe su conexión e intente de nuevo.':'No fue posible actualizar. Se conserva la última consulta cargada.');}
+    }catch(e){if(mounted)setState(()=>message='');}
     finally{if(mounted)setState(()=>loading=false);}
   }
   String value(dynamic v)=>v is num?v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'),'').replaceFirst(RegExp(r'\.$'),'').replaceAll('.',','):'—';
@@ -39,11 +39,10 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   @override Widget build(BuildContext context){
     final d=data,colors=Theme.of(context).colorScheme;
     final reservoirOptions=reservoirs.isEmpty?const[DropdownMenuItem<String>(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem<String>(value:'betania',child:Text('Betania · Huila'))]:reservoirs.map((r)=>DropdownMenuItem<String>(value:r['id'] as String,child:Text('${r['nombre']} · ${r['region']}'))).toList();
-    return Scaffold(appBar:AppBar(title:const Text('Resultados HERMES'),actions:[IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():Text(message)):ListView(padding:const EdgeInsets.all(16),children:[
+    return Scaffold(appBar:AppBar(title:const Text('Resultados HERMES'),actions:[IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():const Text('Los resultados publicados no están disponibles temporalmente.')):ListView(padding:const EdgeInsets.all(16),children:[
       const Text('OBSERVACIÓN SATELITAL · API V1',style:TextStyle(fontSize:11,letterSpacing:1.2)),const SizedBox(height:12),
       const Text('Resultados científicos publicados',style:TextStyle(fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:16),
       DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:reservoirOptions,onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),
-      if(message.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:TechnicalNote(message)),
       const SizedBox(height:12),Text(d.summary['embalse']?['nombre'] as String? ?? reservoir,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
       Text('Estado general: ${d.summary['estado_general']??'sin dato'}',style:const TextStyle(fontSize:12)),
       Text('Datos generados: ${d.generatedUtc} UTC',style:mono.copyWith(fontSize:11,color:colors.onSurfaceVariant)),

@@ -9,7 +9,8 @@ test('HERMES exposes only the allowlisted public JSON resources',async()=>{
  const ok=await hermesPublicApi(request('catalogo'),fetcher);assert.equal(ok.status,200);assert.equal((await ok.json() as {esquema:string}).esquema,'hermes-api/v1');
  assert.equal((await hermesPublicApi(request('amani/../../secret.json'),fetcher)).status,404);
  assert.equal((await hermesPublicApi(request('amani/secret.json'),fetcher)).status,404);
- const polygons=await hermesPublicApi(request('amani/poligonos.json'),fetcher);assert.equal(polygons.status,200);\n assert.equal(calls,2);
+ const polygons=await hermesPublicApi(request('amani/poligonos.json'),fetcher);assert.equal(polygons.status,200);
+ assert.equal(calls,2);
 });
 test('HERMES proxy caches successful requests for one hour',async()=>{
  let calls=0;

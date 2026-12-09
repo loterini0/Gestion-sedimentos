@@ -17,7 +17,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   HermesReservoirData? data;
   Map<String,dynamic>? status;
   List<Map<String,dynamic>> reservoirs=[];
-  String reservoir='amani',variable='ndti_mediana',layer='rgb',layerDate='',message='',mapBase='sat';
+  String reservoir='amani',variable='ndti_mediana',layer='ndti',layerDate='',message='',mapBase='sat';
   double layerOpacity=.85;
   bool showWater=true,showDomain=true,showWatershed=false,showDam=true,loading=false;
   @override void initState(){super.initState();refresh();}

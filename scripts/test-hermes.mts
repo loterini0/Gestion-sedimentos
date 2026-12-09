@@ -9,7 +9,7 @@ test('HERMES exposes only the allowlisted public JSON resources',async()=>{
  const ok=await hermesPublicApi(request('catalogo'),fetcher);assert.equal(ok.status,200);assert.equal((await ok.json() as {esquema:string}).esquema,'hermes-api/v1');
  assert.equal((await hermesPublicApi(request('amani/../../secret.json'),fetcher)).status,404);
  assert.equal((await hermesPublicApi(request('amani/secret.json'),fetcher)).status,404);
- assert.equal(calls,1);
+ const polygons=await hermesPublicApi(request('amani/poligonos.json'),fetcher);assert.equal(polygons.status,200);\n assert.equal(calls,2);
 });
 test('HERMES proxy caches successful requests for one hour',async()=>{
  let calls=0;
@@ -33,4 +33,4 @@ test('HERMES layer manifests rewrite only known PNG assets to same-origin proxy 
  assert.equal(value.capas[1].url,'https://evil.invalid/x.png');
 });
 
-test('HERMES dashboard is public and documents scientific quality rules',()=>{const html=hermesDashboardHtml();assert.match(html,/Observación satelital de embalses/);assert.match(html,/Estimado, sin calibrar/);assert.match(html,/r\.tipo_dato==='estimado_no_calibrado'/);assert.match(html,/Los registros no válidos no se grafican/);assert.match(html,/Dashboard HERMES completo/);});
+test('HERMES dashboard is public and documents scientific quality rules',()=>{const html=hermesDashboardHtml();assert.match(html,/Observación satelital de embalses/);assert.match(html,/Estimado, sin calibrar/);assert.match(html,/r\.tipo_dato==='estimado_no_calibrado'/);assert.match(html,/Los registros no válidos no se grafican/);assert.match(html,/Dashboard HERMES completo/);assert.match(html,/query.get\('embalse'\)/);assert.match(html,/query.get\('embed'\)/);assert.match(html,/poligonos\.json/);});

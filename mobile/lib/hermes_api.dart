@@ -21,7 +21,11 @@ class HermesClient {
     if (uri.origin != origin.origin) throw const FormatException('La consulta HERMES debe ser del mismo origen.');
     return uri;
   }
-  bool _validPayload(String path, dynamic value) {\n    if (value is! Map<String, dynamic>) return false;\n    final geo = path.endsWith('.geojson') || (path.endsWith('/poligonos.json') && value['type'] == 'FeatureCollection');\n    return geo ? value['type'] == 'FeatureCollection' : value['esquema'] == 'hermes-api/v1';\n  }\n  Future<Map<String, dynamic>> _json(String path) async {
+  bool _validPayload(String path, dynamic value) {
+    if (value is! Map<String, dynamic>) return false;
+    final geo = path.endsWith('.geojson') || (path.endsWith('/poligonos.json') && value['type'] == 'FeatureCollection');
+    return geo ? value['type'] == 'FeatureCollection' : value['esquema'] == 'hermes-api/v1';
+  }\n  Future<Map<String, dynamic>> _json(String path) async {
     final now = DateTime.now();
     final cached = _cache[path];
     if (cached != null && now.isBefore(cached.expires)) return cached.value;

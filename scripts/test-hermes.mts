@@ -42,3 +42,13 @@ test('HERMES proxy retries transient upstream failures before returning an error
  const response=await hermesPublicApi(request('catalogo'),fetcher);
  assert.equal(response.status,200);assert.equal(calls,3);
 });
+
+test('HERMES proxy serves only monthly polygon GeoJSON paths from the reservoir index',async()=>{
+ let fetched='';
+ const fetcher=(async(input)=>{fetched=String(input);return Response.json({type:'FeatureCollection',features:[]});}) as typeof fetch;
+ const response=await hermesPublicApi(request('amani/poligono/2026-11.geojson'),fetcher);
+ assert.equal(response.status,200);
+ assert.match(fetched,/amani\/poligonos\/2026-11\.geojson$/);
+ assert.equal((await response.json() as {type:string}).type,'FeatureCollection');
+ assert.equal((await hermesPublicApi(request('amani/poligono/../../secret.geojson'),fetcher)).status,404);
+});

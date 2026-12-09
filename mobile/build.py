@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
     tree.write(manifest, encoding='utf-8', xml_declaration=True)
     run(['flutter', 'pub', 'get'])
     run(['flutter', 'analyze', '--no-fatal-infos'])
-    run(['flutter', 'test', 'test/data_test.dart', 'test/api_test.dart', '--timeout', '60s', '--reporter', 'expanded'])
+    run(['flutter', 'test', 'test/data_test.dart', 'test/api_test.dart', 'test/hermes_api_test.dart', '--timeout', '60s', '--reporter', 'expanded'])
     run(['flutter', 'test', 'test/widget_test.dart', '--dart-define=CAPTURE_UI=true', '--timeout', '60s', '--reporter', 'expanded'])
     if not args.test_only:
         # Optimize the trial APK for current ARM64 phones. The generated template

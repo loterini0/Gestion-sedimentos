@@ -1,10 +1,10 @@
 name: Alojamiento externo privado
 on:
   push:
-    branches: [main, 'feat/plataforma-web-android']
-    paths: ['deploy/**', 'public/fonts/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/check-platform-ui.py', 'scripts/check-science-ui.py', 'scripts/test-science.mts', 'lib/platform/**', 'app/plataforma/**', 'app/j2.css', 'components/j2/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
+    branches: [main, 'feat/plataforma-web-android', 'feat/integracion-hermes']
+    paths: ['deploy/**', 'public/fonts/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/test-hermes.mts', 'scripts/check-platform-ui.py', 'scripts/check-science-ui.py', 'scripts/test-science.mts', 'lib/platform/**', 'app/plataforma/**', 'app/j2.css', 'components/j2/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
   pull_request:
-    paths: ['deploy/**', 'public/fonts/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/check-platform-ui.py', 'scripts/check-science-ui.py', 'scripts/test-science.mts', 'lib/platform/**', 'app/plataforma/**', 'app/j2.css', 'components/j2/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
+    paths: ['deploy/**', 'public/fonts/**', 'scripts/build-external.mjs', 'scripts/test-external-host.mts', 'scripts/test-hermes.mts', 'scripts/check-platform-ui.py', 'scripts/check-science-ui.py', 'scripts/test-science.mts', 'lib/platform/**', 'app/plataforma/**', 'app/j2.css', 'components/j2/**', 'components/j3/**', '.github/workflows/external-host.yml', 'package.json']
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: node --experimental-strip-types --test scripts/test-platform.mts scripts/test-external-host.mts scripts/test-science.mts
+      - run: node --experimental-strip-types --test scripts/test-platform.mts scripts/test-external-host.mts scripts/test-science.mts scripts/test-hermes.mts
       - run: npm run build:external
       - run: npx tsc --noEmit --project tsconfig.external.json
       - name: Preparar el mismo Worker que se despliega

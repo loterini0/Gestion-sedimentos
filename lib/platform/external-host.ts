@@ -7,6 +7,8 @@ import { publicHomeHtml, publicCatalogHtml, publicSampleHtml, PUBLIC_SAMPLE_ASSE
 import { reservoirSample } from './reservoir-catalog.ts';
 import { publicSampleApi } from './public-api.ts';
 import { scientificApi } from './scientific-api.ts';
+import { hermesPublicApi } from './hermes-api.ts';
+import { hermesDashboardHtml } from './hermes-pages.ts';
 // Cross-origin HTTPS services receive only this site's origin, never private paths.
 // OSM requires the genuine site Referer; same-origin suppressed it for map tiles.
 const privateHeaders={'Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
@@ -18,13 +20,15 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
   const ids=deps.reservoirs.map(r=>r.id);
   return async(request:Request):Promise<Response>=>{
     const url=new URL(request.url);
+    if(url.pathname.startsWith('/api/public/v1/hermes/'))return hermesPublicApi(request);
+    if(url.pathname==='/hermes'){if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});return new Response(request.method==='HEAD'?null:hermesDashboardHtml(),{status:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});}
     if(url.pathname.startsWith('/api/public/v1/'))return publicSampleApi(request);
     if(url.pathname.startsWith('/api/v1/procesamiento/')||url.pathname.startsWith('/api/v1/admin/entregas'))return science?science(request):new Response(JSON.stringify({error:'Recepción de productos no configurada.'}),{status:503,headers:{...privateHeaders,'Content-Type':'application/json'}});
     if(url.pathname.startsWith('/api/v1/'))return api(request);
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});
     if(url.pathname==='/'||url.pathname==='/explorar'){
       const id=url.searchParams.get('embalse');
-      return new Response(request.method==='HEAD'?null:url.pathname==='/'?publicHomeHtml():id?publicSampleHtml(id):publicCatalogHtml(),{status:url.pathname==='/explorar'&&id&&!reservoirSample(id)?404:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
+      return new Response(request.method==='HEAD'?null:url.pathname==='/'?publicHomeHtml().replace('</nav>','<a href="/hermes">Resultados HERMES</a></nav>'):id?publicSampleHtml(id):publicCatalogHtml(),{status:url.pathname==='/explorar'&&id&&!reservoirSample(id)?404:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
     }
     if(url.pathname==='/login')return new Response(request.method==='HEAD'?null:loginHtml(deps.configured,safeConsultationSearch(url.search,dates,ids)),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8'}});
     // Only the exact, licensed font assets needed by the public login are public.

@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --experimental-strip-types --test scripts/test-platform.mts scripts/test-science.mts
+      - run: node --experimental-strip-types --test scripts/test-platform.mts scripts/test-science.mts scripts/test-hermes.mts
   android-demo:
     runs-on: ubuntu-latest
     timeout-minutes: 25

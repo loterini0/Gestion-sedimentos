@@ -42,12 +42,17 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       Text('Datos generados: ${d.generatedUtc} UTC',style:mono.copyWith(fontSize:11,color:colors.onSurfaceVariant)),
       const SizedBox(height:12),_qualityBanner(d),
       const SizedBox(height:20),const Text('Indicadores',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
-      for(final item in d.indicators.where((x)=>x['calidad']!='no_valido'))_indicator(item),
+      for(final item in d.indicators.where((x)=>x['calidad']!='no_valido'))_indicator(item,d),
+      const SizedBox(height:16),const Text('Pronóstico publicado',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:10),_forecast(d),
       const SizedBox(height:20),const Text('Evolución mensual',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       _series(d),
       const SizedBox(height:20),const Text('Alertas publicadas',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       if(d.activeAlerts.isEmpty)const Text('No hay alertas activas publicadas para este embalse.'),
       for(final alert in d.activeAlerts)Card(child:Padding(padding:const EdgeInsets.all(12),child:Text('${alert['nivel']??'Aviso'} · ${alert['mensaje']??alert['motivo']??alert['variable']??''}'))),
+      const SizedBox(height:18),_bitacora(d),
+      const SizedBox(height:18),_classifier(d),
+      const SizedBox(height:18),_forest(d),
+      const SizedBox(height:18),_sceneRecords(d),
       const SizedBox(height:20),const Text('Capas geográficas',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       _map(d),
       const SizedBox(height:16),const TechnicalNote('NDTI es un indicador relativo de turbidez, no una concentración de sedimentos. Los valores en mg/L o FNU se muestran como estimados, sin calibrar. Los niveles de alerta se toman directamente de HERMES.'),
@@ -60,16 +65,67 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final quality=latest['calidad']??'sin_dato';
     return TechnicalNote('Última escena: ${date(latest['fecha'])} · ${quality.toString().replaceAll('_',' ')}. Última escena válida: ${date(valid['fecha'])}. No se presenta una escena parcial o no válida como medición confiable.');
   }
-  Widget _indicator(Map<String,dynamic> item){
+  Widget _indicator(Map<String,dynamic> item,HermesReservoirData d){
     final uncal=item['tipo_dato']=='estimado_no_calibrado';
+    final source=d.monthlyRecords.where((r)=>r['variable']==item['variable']&&r['fecha']==item['fecha']).map((r)=>r['fuente'] as String?).firstOrNull??'Fuente no detallada en el resumen';
     return Card(child:Padding(padding:const EdgeInsets.all(13),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(item['nombre'] as String? ?? item['variable'] as String? ?? 'Indicador',style:const TextStyle(fontWeight:FontWeight.w600)),
         const SizedBox(height:5),Text('${date(item['fecha'])} · ${item['calidad']??'sin calidad'} · Nivel: ${item['nivel']??'no_aplica'}',style:const TextStyle(fontSize:11)),
         if(uncal)const Text('Estimado, sin calibrar',style:TextStyle(fontSize:11,color:Color(0xffb45309))),
+        Text('Fuente: $source',style:const TextStyle(fontSize:10,height:1.5)),
       ])),
       const SizedBox(width:12),Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(value(item['valor']),style:mono.copyWith(fontSize:19)),Text(item['unidad'] as String? ?? '',style:mono.copyWith(fontSize:10))]),
     ]))));
+  }
+  Widget _forecast(HermesReservoirData d){
+    final forecast=d.summary['pronostico'] as Map<String,dynamic>? ?? {};
+    final ranges=forecast['rangos'] as Map<String,dynamic>? ?? {};
+    if(ranges.isEmpty)return const Text('No hay rangos de pronóstico publicados.');
+    return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('Periodo: ${forecast['periodo']??'sin fecha'} · ${forecast['n_referencia']??'—'} observaciones de referencia',style:const TextStyle(fontSize:12)),
+      const SizedBox(height:8),for(final entry in ranges.entries)Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[Expanded(child:Text(entry.key.replaceAll('_',' '))),Text('${value((entry.value as List)[0])} – ${value((entry.value as List)[1])}',style:mono.copyWith(fontSize:12))])),
+      const Text('Rangos publicados por HERMES. No son una predicción física ni una garantía.',style:TextStyle(fontSize:11,height:1.5)),
+    ])));
+  }
+  Widget _bitacora(HermesReservoirData d){
+    final performance=d.log['desempeno'] as Map<String,dynamic>? ?? {};
+    final entries=(d.log['entradas'] as List? ?? const[]).whereType<Map<String,dynamic>>().take(3);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Text('Verificación del pronóstico',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),const SizedBox(height:8),
+      Text('Aciertos: ${performance['aciertos']??'—'} / ${performance['evaluaciones']??'—'} · Tasa: ${performance['tasa']==null?'—':'${((performance['tasa'] as num)*100).toStringAsFixed(1)} %'}',style:mono.copyWith(fontSize:12)),
+      for(final entry in entries)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Text('${date(entry['fecha'])}: ${entry['texto']??''}',style:const TextStyle(fontSize:12,height:1.5))),
+    ]);
+  }
+  Widget _classifier(HermesReservoirData d){
+    final model=d.classifier;if(model.isEmpty)return const Text('No hay métricas de clasificador publicadas.');
+    return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Evaluación del clasificador de agua',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),const SizedBox(height:8),
+      Text('${model['modelo']??'Clasificador'} · Estado: ${model['estado']??'sin dato'}'),
+      Text('Exactitud: ${model['exactitud_global']==null?'—':'${((model['exactitud_global'] as num)*100).toStringAsFixed(2)} %'} · Kappa: ${value(model['kappa'])} · IoU: ${value(model['iou_rf_ndwi_mediana'])}',style:mono.copyWith(fontSize:11)),
+      if(model['limitacion'] is String)Text(model['limitacion'] as String,style:const TextStyle(fontSize:11,height:1.5)),
+    ])));
+  }
+  Widget _forest(HermesReservoirData d){
+    final rows=(d.forest['perdida_anual'] as List? ?? const[]).whereType<Map<String,dynamic>>().toList();
+    if(rows.isEmpty)return const SizedBox.shrink();
+    final total=rows.fold<double>(0,(sum,r)=>sum+((r['ha'] as num?)?.toDouble()??0));
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Cuenca y cobertura forestal',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
+      Text('Pérdida acumulada reportada: ${value(total)} ha · ${d.forest['fuente_perdida']??'Fuente no informada'}',style:const TextStyle(fontSize:11,height:1.5)),
+      for(final row in rows.reversed.take(4))Text('${row['anio']}: ${value(row['ha'])} ha',style:mono.copyWith(fontSize:11)),
+    ]);
+  }
+  Widget _sceneRecords(HermesReservoirData d){
+    final rows=d.sceneRecords.where((r)=>r['variable']==variable).toList()..sort((a,b)=>(b['fecha'] as String).compareTo(a['fecha'] as String));
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Últimas observaciones por escena',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
+      if(rows.isEmpty)const Text('No hay observaciones individuales disponibles para esta variable.'),
+      for(final row in rows.take(6))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['calidad'] as String? ?? '',style:const TextStyle(fontSize:10))]),
+        Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4)),
+      ])),
+    ]);
   }
   Widget _series(HermesReservoirData d){
     final colors=Theme.of(context).colorScheme;

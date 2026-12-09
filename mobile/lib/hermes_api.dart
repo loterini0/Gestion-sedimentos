@@ -81,8 +81,8 @@ class HermesClient {
     if (!const {'amani', 'betania'}.contains(id)) throw const FormatException('Embalse HERMES no reconocido.');
     final values = await Future.wait([_json('/api/public/v1/hermes/' + id + '/resumen.json'), _json('/api/public/v1/hermes/' + id + '/serie_mensual.json'), _json('/api/public/v1/hermes/' + id + '/alertas.json'), _json('/api/public/v1/hermes/' + id + '/capas.json')]);
     Future<Map<String,dynamic>> optional(String name) async { try { return await _json('/api/public/v1/hermes/' + id + '/' + name); } catch (_) { return <String,dynamic>{}; } }
-    final extra = await Future.wait([optional('serie_escena.json'), optional('bitacora.json'), optional('clasificador.json'), optional('cuenca_bosque.json'), optional('dominio.geojson'), optional('cuenca.geojson')]);
-    return HermesReservoirData(summary: values[0], monthly: values[1], alerts: values[2], layers: values[3], scenes: extra[0], log: extra[1], classifier: extra[2], forest: extra[3], domain: extra[4], watershed: extra[5]);
+    final extra = await Future.wait([optional('serie_escena.json'), optional('bitacora.json'), optional('clasificador.json'), optional('cuenca_bosque.json'), optional('dominio.geojson'), optional('cuenca.geojson'), optional('poligonos.json')]);
+    return HermesReservoirData(summary: values[0], monthly: values[1], alerts: values[2], layers: values[3], scenes: extra[0], log: extra[1], classifier: extra[2], forest: extra[3], domain: extra[4], watershed: extra[5], polygons: extra[6]);
   }
   void clearCache() => _cache.clear();
   void dispose() => _http.close();
@@ -90,8 +90,8 @@ class HermesClient {
 class _CacheEntry { final Map<String, dynamic> value; final DateTime expires; const _CacheEntry(this.value, this.expires); }
 class HermesException implements Exception { final String message; const HermesException(this.message); @override String toString() => message; }
 class HermesReservoirData {
-  final Map<String, dynamic> summary, monthly, alerts, layers, scenes, log, classifier, forest, domain, watershed;
-  const HermesReservoirData({required this.summary, required this.monthly, required this.alerts, required this.layers, required this.scenes, required this.log, required this.classifier, required this.forest, required this.domain, required this.watershed});
+  final Map<String, dynamic> summary, monthly, alerts, layers, scenes, log, classifier, forest, domain, watershed, polygons;
+  const HermesReservoirData({required this.summary, required this.monthly, required this.alerts, required this.layers, required this.scenes, required this.log, required this.classifier, required this.forest, required this.domain, required this.watershed, required this.polygons});
   String get reservoirId => summary['embalse']?['id'] as String? ?? '';
   String get generatedUtc => summary['generado_utc'] as String? ?? '';
   String get latestSceneDate => summary['ultima_escena']?['fecha'] as String? ?? '';

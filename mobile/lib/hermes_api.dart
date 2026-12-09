@@ -100,6 +100,7 @@ class HermesReservoirData {
   List<Map<String, dynamic>> get indicators => ((summary['indicadores'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList(growable: false);
   List<Map<String, dynamic>> get validMonthlyRecords => ((monthly['registros'] as List?) ?? const []).whereType<Map<String, dynamic>>().where((row) => row['calidad'] != 'no_valido').toList(growable: false);
   List<Map<String, dynamic>> get activeAlerts => ((alerts['activas'] as List?) ?? (alerts['alertas'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList(growable: false);
+  List<Map<String, dynamic>> get historicalAlerts => ((alerts['historico'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList(growable: false);
   List<Map<String, dynamic>> get sceneRecords => ((scenes['registros'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList(growable: false);
   List<Map<String, dynamic>> get monthlyRecords => ((monthly['registros'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList(growable: false);
   bool isUncalibrated(Map<String, dynamic> value) => value['tipo_dato'] == 'estimado_no_calibrado';

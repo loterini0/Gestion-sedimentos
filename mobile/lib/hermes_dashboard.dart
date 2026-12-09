@@ -68,7 +68,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   }
   Widget _indicator(Map<String,dynamic> item,HermesReservoirData d){
     final uncal=item['tipo_dato']=='estimado_no_calibrado';
-    final source=d.monthlyRecords.where((r)=>r['variable']==item['variable']&&r['fecha']==item['fecha']).map((r)=>r['fuente'] as String?).firstOrNull??'Fuente no detallada en el resumen';
+    final source=d.monthlyRecords.where((r)=>r['variable']==item['variable']&&r['fecha']==item['fecha']).map((r)=>r['fuente'] as String?).firstOrNull??d.monthlyRecords.where((r)=>r['variable']==item['variable']).map((r)=>r['fuente'] as String?).firstOrNull??'Fuente no detallada en el resumen';
     return Card(child:Padding(padding:const EdgeInsets.all(13),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(item['nombre'] as String? ?? item['variable'] as String? ?? 'Indicador',style:const TextStyle(fontWeight:FontWeight.w600)),

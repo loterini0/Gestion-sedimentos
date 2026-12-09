@@ -60,7 +60,8 @@ export async function hermesPublicApi(request:Request,fetcher:typeof fetch=fetch
  }catch{
   const fallback=cache.get(key);
   if(fallback&&fallback.staleUntil>Date.now()){
-   return new Response(request.method==='HEAD'?null:fallback.body,{status:200,headers:headers(fallback.contentType,true)});
+   const staleBody=accept==='application/json'&&key.endsWith('/capas.json')?new TextEncoder().encode(JSON.stringify(rewriteLayerUrls(JSON.parse(new TextDecoder().decode(fallback.body)),parts[4]))).buffer:fallback.body;
+   return new Response(request.method==='HEAD'?null:staleBody,{status:200,headers:headers(fallback.contentType,true)});
   }
   return jsonError('No fue posible consultar HERMES. Intente más tarde.',503);
  }

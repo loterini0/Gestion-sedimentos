@@ -1,0 +1,63 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+/// Native Flutter client for the public HERMES v1 feed.
+/// Reads through this project's same-origin proxy, not the third-party host.
+class HermesClient {
+  static const _defaultBase = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://gesti-n-sedimentos.jloteror.workers.dev');
+  static const _ttl = Duration(hours: 1);
+  final String base;
+  final http.Client _http;
+  final Map<String, _CacheEntry> _cache = {};
+  final Map<String, Future<Map<String, dynamic>>> _pending = {};
+  HermesClient({http.Client? client, String? baseUrl}) : _http = client ?? http.Client(), base = baseUrl ?? _defaultBase;
+  Uri _uri(String path) {
+    final origin = Uri.parse(base);
+    if (origin.scheme != 'https' || origin.host.isEmpty || origin.userInfo.isNotEmpty || origin.hasQuery || origin.hasFragment) throw const FormatException('Origen de API HERMES no válido.');
+    if (!path.startsWith('/') || path.contains('..') || path.contains('\\\\') || path.contains('%')) throw const FormatException('Ruta HERMES no permitida.');
+    final uri = origin.resolve(path);
+    if (uri.origin != origin.origin) throw const FormatException('La consulta HERMES debe ser del mismo origen.');
+    return uri;
+  }
+  Future<Map<String, dynamic>> _json(String path) async {
+    final cached = _cache[path];
+    if (cached != null && DateTime.now().isBefore(cached.expires)) return cached.value;
+    final existing = _pending[path];
+    if (existing != null) return existing;
+    final task = () async {
+      final response = await _http.get(_uri(path), headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) throw HermesException('No fue posible consultar HERMES (' + response.statusCode.toString() + ').');
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic> || decoded['esquema'] != 'hermes-api/v1') throw const FormatException('La respuesta no cumple el esquema HERMES v1.');
+      _cache[path] = _CacheEntry(decoded, DateTime.now().add(_ttl));
+      return decoded;
+    }();
+    _pending[path] = task;
+    try { return await task; } finally { _pending.remove(path); }
+  }
+  Future<Map<String, dynamic>> status() => _json('/api/public/v1/hermes/estado');
+  Future<Map<String, dynamic>> catalog() => _json('/api/public/v1/hermes/catalogo');
+  Future<HermesReservoirData> reservoir(String id) async {
+    if (!const {'amani', 'betania'}.contains(id)) throw const FormatException('Embalse HERMES no reconocido.');
+    final values = await Future.wait([_json('/api/public/v1/hermes/' + id + '/resumen.json'), _json('/api/public/v1/hermes/' + id + '/serie_mensual.json'), _json('/api/public/v1/hermes/' + id + '/alertas.json'), _json('/api/public/v1/hermes/' + id + '/capas.json')]);
+    return HermesReservoirData(summary: values[0], monthly: values[1], alerts: values[2], layers: values[3]);
+  }
+  void clearCache() => _cache.clear();
+  void dispose() => _http.close();
+}
+class _CacheEntry { final Map<String, dynamic> value; final DateTime expires; const _CacheEntry(this.value, this.expires); }
+class HermesException implements Exception { final String message; const HermesException(this.message); @override String toString() => message; }
+class HermesReservoirData {
+  final Map<String, dynamic> summary, monthly, alerts, layers;
+  const HermesReservoirData({required this.summary, required this.monthly, required this.alerts, required this.layers});
+  String get reservoirId => summary['embalse']?['id'] as String? ?? '';
+  String get generatedUtc => summary['generado_utc'] as String? ?? '';
+  String get latestSceneDate => summary['ultima_escena']?['fecha'] as String? ?? '';
+  String get latestSceneQuality => summary['ultima_escena']?['calidad'] as String? ?? '';
+  String get latestValidDate => summary['ultima_escena_valida']?['fecha'] as String? ?? '';
+  String get overallStatus => summary['estado_general'] as String? ?? 'sin_datos';
+  List<Map<String, dynamic>> get indicators => ((summary['indicadores'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList(growable: false);
+  List<Map<String, dynamic>> get validMonthlyRecords => ((monthly['registros'] as List?) ?? const []).whereType<Map<String, dynamic>>().where((row) => row['calidad'] != 'no_valido').toList(growable: false);
+  List<Map<String, dynamic>> get activeAlerts => ((alerts['alertas'] as List?) ?? const []).whereType<Map<String, dynamic>>().toList(growable: false);
+  bool isUncalibrated(Map<String, dynamic> value) => value['tipo_dato'] == 'estimado_no_calibrado';
+}

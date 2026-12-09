@@ -58,12 +58,13 @@ async function loadLayer(kind){
  const bounds=[[layer.limites[0][0],layer.limites[0][1]],[layer.limites[1][0],layer.limites[1][1]]];
  overlay=L.imageOverlay(layer.url,bounds,{opacity:layerOpacity,interactive:false,alt:kind+' '+period}).addTo(map);
  map.fitBounds(bounds);updateLayerLegend(kind);
- let polygonNote='Sin polígono mensual publicado para este periodo.';
+ let polygonNote=showWater?'Sin polígono mensual publicado para este periodo.':'Contorno del agua desactivado.';
  const polygon=(monthlyPolygons?.poligonos||[]).find(p=>p.periodo_id===period);
+ const targetMap=map,targetReservoir=reservoir;
  if(showWater&&polygon&&polygon.calidad!=='no_valido'){
   try{
    const geo=await get(reservoir+'/poligono/'+period+'.geojson');
-   if($('layer-date').value!==period)return;
+   if(map!==targetMap||reservoir!==targetReservoir||$('layer-date').value!==period)return;
    if(geo?.type==='FeatureCollection'){
     polygonLayer=L.geoJSON(geo,{style:{color:'#00e5ff',weight:1.6,fill:false}}).addTo(map);
     polygonNote='Polígono mensual '+polygon.calidad+'.';

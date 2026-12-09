@@ -6,7 +6,8 @@ Cliente nativo de Gestión de sedimentos en embalses. Versión 0.2.0 de prueba p
 
 - Catálogo general y búsqueda de embalses. Solo Amaní está publicado por ahora.
 - Muestra local sin cuenta ni conexión: imagen observada, contorno provisional y series sintéticas.
-- Catálogo público en línea y espacio del equipo con permisos por embalse.
+- Consulta pública de resultados HERMES para Amaní y Betania desde el botón «Resultados HERMES», con indicadores, series mensuales y por escena, alertas, pronóstico, bitácora, métricas del clasificador, bosque y capas geográficas.
+- Catálogo público del proyecto y espacio del equipo con permisos por embalse.
 - Mapa RGB/contorno con controles de capas, opacidad, centrado y coordenadas. OpenStreetMap es opcional y requiere internet.
 - Evolución con vacíos de calidad, tabla, fuentes y unidades.
 - Modo claro/oscuro, tamaño de texto de 100 a 200 %, contraste de interfaz y movimiento reducido. Se respeta la escala mayor de Android; estos ajustes duran la sesión.
@@ -14,11 +15,11 @@ Cliente nativo de Gestión de sedimentos en embalses. Versión 0.2.0 de prueba p
 
 ## Qué servicio consume
 
-La API HTTPS de **https://gesti-n-sedimentos.jloteror.workers.dev**. La app no se conecta directamente a PostgreSQL ni incluye claves Supabase. Cloudflare valida las cuentas y permisos mediante Supabase. Los datos científicos todavía son de demostración; los productos reales siguen pendientes.
+La app consulta dos servicios a través de **https://gesti-n-sedimentos.jloteror.workers.dev**: la API pública HERMES v1 para resultados observados y la API privada del proyecto para cuentas, productos recibidos y exportaciones. La app no se conecta directamente a PostgreSQL ni incluye claves Supabase. Cloudflare valida las cuentas y permisos mediante Supabase. Los resultados HERMES son públicos; las exportaciones y los productos privados continúan restringidos. La muestra local sin conexión sigue siendo una demostración.
 
 El token se mantiene en memoria. Al reiniciar se requiere ingresar nuevamente. La sesión web y la de Android son independientes. Las respuestas privadas no se guardan para uso sin conexión.
 
-[Arquitectura y rutas](../docs/ARQUITECTURA.md) · [Contrato de integración](../docs/INTEGRACION_DATOS.md).
+[Arquitectura y rutas](../docs/ARQUITECTURA.md) · [Contrato de integración](../docs/INTEGRACION_DATOS.md) · [Integración HERMES v1](../docs/INTEGRACION_HERMES.md).
 
 ## Compilar
 
@@ -54,6 +55,8 @@ Solo se configura el origen HTTPS. No se introducen credenciales ni claves de se
 | `lib/map_panel.dart` | Mapa y capas |
 | `lib/series_panel.dart` | Gráfica y tabla temporal |
 | `lib/theme.dart` | Paleta, tipografía y estilos técnicos |
+| `lib/hermes_api.dart` | Cliente público HERMES, caché local y control de consultas |
+| `lib/hermes_dashboard.dart` | Resultados HERMES, gráficas, alertas y mapa nativo |
 | `lib/export.dart`, `android/MainActivity.kt` | Guardado CSV mediante documentos Android |
 | `test` | Datos, API simulada, geometría y componentes |
 | `assets` | Muestra local de Amaní |
@@ -66,7 +69,7 @@ La acción **Plataforma web y Android** conserva APK, lockfile y capturas durant
 
 En una sesión autorizada puede elegir **Productos recibidos**. El cliente consulta entregas activas por embalse y mes, obtiene series de una única lectura y descarga únicamente la vista seleccionada. Cambiar mes consulta su propia imagen. Los productos ausentes no usan una imagen local de sustitución. Las capas NDTI y máscara disponen de leyenda relativa y NoData; no se ejecuta el modelo en el teléfono.
 
-El adaptador y la gestión de entregas se documentan en [recepción](../docs/RECEPCION_PRODUCTOS.md). El catálogo abierto y la muestra local siguen identificados como demostración.
+El adaptador y la gestión de entregas se documentan en [recepción](../docs/RECEPCION_PRODUCTOS.md). El catálogo de resultados HERMES consulta datos publicados. El catálogo del proyecto y la muestra local siguen identificados por separado como demostración.
 
 ### Firma y custodia
 

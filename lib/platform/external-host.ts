@@ -7,6 +7,7 @@ import { publicHomeHtml, publicCatalogHtml, publicSampleHtml, PUBLIC_SAMPLE_ASSE
 import { reservoirSample } from './reservoir-catalog.ts';
 import { publicSampleApi } from './public-api.ts';
 import { scientificApi } from './scientific-api.ts';
+import { hermesPublicApi } from './hermes-api.ts';
 // Cross-origin HTTPS services receive only this site's origin, never private paths.
 // OSM requires the genuine site Referer; same-origin suppressed it for map tiles.
 const privateHeaders={'Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
@@ -18,6 +19,7 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
   const ids=deps.reservoirs.map(r=>r.id);
   return async(request:Request):Promise<Response>=>{
     const url=new URL(request.url);
+    if(url.pathname.startsWith('/api/public/v1/hermes/'))return hermesPublicApi(request);
     if(url.pathname.startsWith('/api/public/v1/'))return publicSampleApi(request);
     if(url.pathname.startsWith('/api/v1/procesamiento/')||url.pathname.startsWith('/api/v1/admin/entregas'))return science?science(request):new Response(JSON.stringify({error:'Recepción de productos no configurada.'}),{status:503,headers:{...privateHeaders,'Content-Type':'application/json'}});
     if(url.pathname.startsWith('/api/v1/'))return api(request);

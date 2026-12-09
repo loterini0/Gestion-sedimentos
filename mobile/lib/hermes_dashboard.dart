@@ -157,12 +157,13 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   List<MapRing> _safeRings(Map<String,dynamic> geo){try{return parseBoundary(geo);}catch(_){return const [];}}
   List<Polygon> _polygons(List<MapRing> rings,Color color)=>rings.map((ring)=>Polygon(points:ring.outer.map((p)=>LatLng(p[1],p[0])).toList(),holePointsList:ring.holes.map((hole)=>hole.map((p)=>LatLng(p[1],p[0])).toList()).toList(),color:color.withValues(alpha:.045),borderColor:color,borderStrokeWidth:1.5)).toList();
   Future<void> _changeLayerDate(String period) async {
+    final requestedReservoir=reservoir;
     setState(()=>layerDate=period);
     try {
-      final geo=await client.polygon(reservoir,period);
-      if(mounted&&data!=null)setState(()=>data=data!.withMonthlyPolygon(geo));
+      final geo=await client.polygon(requestedReservoir,period);
+      if(mounted&&reservoir==requestedReservoir&&layerDate==period&&data!=null)setState(()=>data=data!.withMonthlyPolygon(geo));
     } catch (_) {
-      if(mounted&&data!=null)setState(()=>data=data!.withMonthlyPolygon({}));
+      if(mounted&&reservoir==requestedReservoir&&layerDate==period&&data!=null)setState(()=>data=data!.withMonthlyPolygon({}));
     }
   }
   Widget _map(HermesReservoirData d){

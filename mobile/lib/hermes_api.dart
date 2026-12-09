@@ -47,12 +47,13 @@ class HermesClient {
         } catch (_) {}
       }
       final lastAttempt = prefs?.getInt(attemptKey) ?? 0;
-      if (lastAttempt > 0 && now.difference(DateTime.fromMillisecondsSinceEpoch(lastAttempt)) < _ttl) {
-        if (fallback != null) {
-          lastFetchWasStale = true;
-          return fallback;
-        }
-        throw HermesException('HERMES ya fue consultado recientemente. Intente de nuevo después de una hora.');
+      // A recent failed attempt may suppress repeated network traffic only when
+      // usable stale data exists. With no fallback, let the user retry immediately.
+      if (lastAttempt > 0 &&
+          now.difference(DateTime.fromMillisecondsSinceEpoch(lastAttempt)) < _ttl &&
+          fallback != null) {
+        lastFetchWasStale = true;
+        return fallback;
       }
       if (prefs != null) { try { await prefs.setInt(attemptKey, now.millisecondsSinceEpoch); } catch (_) {} }
       try {

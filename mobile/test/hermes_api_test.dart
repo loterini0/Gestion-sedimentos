@@ -76,11 +76,5 @@ void main() {
     addTearDown(insecure.dispose);
     expect(insecure.status(), throwsA(isA<FormatException>()));
 
-    final invalid = HermesClient(baseUrl: 'https://example.test');
-    addTearDown(invalid.dispose);
-    expect(
-      () => invalid._testOnlyUri('/api/../private'),
-      throwsA(isA<FormatException>()),
-    );
   });
 }

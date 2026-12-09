@@ -79,7 +79,7 @@ with sync_playwright() as pw:
     for kind in TYPES:
         frame.locator('#layer').select_option(kind)
         expect(frame.locator('.leaflet-image-layer')).to_be_visible()
-        expect(frame.locator('.leaflet-image-layer')).to_have_attribute('src',re.compile('_'+kind+r'\\.png'))
+        expect(frame.locator('.leaflet-image-layer')).to_have_attribute('src',re.compile('_'+kind+r'\.png'))
     frame.locator('#layer-date').select_option('2026-10')
     expect(frame.locator('.leaflet-image-layer')).to_have_attribute('src',re.compile('2026-10_'))
     frame.locator('#map-base').select_option('mapa')

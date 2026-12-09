@@ -200,8 +200,8 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         if(dam.length==2)FilterChip(label:const Text('Presa'),selected:showDam,onSelected:(v)=>setState(()=>showDam=v)),
       ]),
       Row(children:[const Text('Opacidad',style:TextStyle(fontSize:12)),Expanded(child:Slider(value:layerOpacity,min:.2,max:1,divisions:16,label:'${(layerOpacity*100).round()} %',onChanged:(v)=>setState(()=>layerOpacity=v))),Text('${(layerOpacity*100).round()} %',style:mono.copyWith(fontSize:11))]),
-      SizedBox(height:300,child:FlutterMap(key:ValueKey('${reservoir-${layer-${selectedDate-${mapBase-${showWater-${showDomain-${showWatershed-${showDam'),options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:area,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
-        if(widget.networkLayers&&mapBase=='sat')TileLayer(urlTemplate:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19)
+      SizedBox(height:300,child:FlutterMap(key:ValueKey('${reservoir}-${layer}-${selectedDate}-${mapBase}-${showWater}-${showDomain}-${showWatershed}-${showDam}'),options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:area,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
+        if(widget.networkLayers&&mapBase=='sat')TileLayer(urlTemplate:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
         if(widget.networkLayers&&mapBase=='mapa')TileLayer(urlTemplate:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',subdomains:const['a','b','c','d'],userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
         if(widget.networkLayers)OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:layerOpacity)]),
         if(polygons.isNotEmpty)PolygonLayer(polygons:polygons),

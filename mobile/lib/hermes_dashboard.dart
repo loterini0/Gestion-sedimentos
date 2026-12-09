@@ -51,6 +51,8 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       const SizedBox(height:20),const Text('Alertas publicadas',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       if(d.activeAlerts.isEmpty)const Text('No hay alertas activas publicadas para este embalse.'),
       for(final alert in d.activeAlerts)Card(child:Padding(padding:const EdgeInsets.all(12),child:Text('${alert['nivel']??'Aviso'} · ${alert['mensaje']??alert['motivo']??alert['variable']??''}'))),
+      if(d.historicalAlerts.isNotEmpty)const Padding(padding:EdgeInsets.only(top:12,bottom:6),child:Text('Historial reciente',style:TextStyle(fontWeight:FontWeight.w600))),
+      for(final alert in d.historicalAlerts.take(6))Card(child:Padding(padding:const EdgeInsets.all(10),child:Text('${date(alert['fecha'])} · ${alert['nivel']??'Aviso'} · ${alert['mensaje']??alert['variable']??''}',style:const TextStyle(fontSize:12,height:1.5)))),
       const SizedBox(height:18),_bitacora(d),
       const SizedBox(height:18),_classifier(d),
       const SizedBox(height:18),_forest(d),

@@ -13,6 +13,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   late final HermesClient client=HermesClient();
   HermesReservoirData? data;
   Map<String,dynamic>? status;
+  List<Map<String,dynamic>> reservoirs=[];
   String reservoir='amani',variable='ndti_mediana',layer='rgb',layerDate='',message='';
   bool loading=false;
   @override void initState(){super.initState();refresh();}
@@ -21,10 +22,12 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     client.lastFetchWasStale=false;
     setState(()=>loading=true);
     try{
-      final values=await Future.wait([client.status().catchError((_) => <String,dynamic>{'exito':false}),client.reservoir(reservoir)]);
+      final values=await Future.wait([client.status().catchError((_) => <String,dynamic>{'exito':false}),client.catalog().catchError((_) => <String,dynamic>{'embalses':[]}),client.reservoir(reservoir)]);
       if(!mounted)return;
       setState(()=>status=values[0] as Map<String,dynamic>);
-      final next=values[1] as HermesReservoirData;
+      final catalog=values[1] as Map<String,dynamic>;
+      setState(()=>reservoirs=((catalog['embalses'] as List?)??const[]).whereType<Map<String,dynamic>>().toList());
+      final next=values[2] as HermesReservoirData;
       setState(()=>data=next);
       if(status?['exito']==false||client.lastFetchWasStale){setState(()=>message='Actualización pendiente. Se muestran los últimos datos guardados en este dispositivo.');}
       else setState(()=>message='');
@@ -35,10 +38,11 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   String date(dynamic v)=>v is String&&v.length>=10?v.substring(0,10):'Sin fecha';
   @override Widget build(BuildContext context){
     final d=data,colors=Theme.of(context).colorScheme;
+    final reservoirOptions=reservoirs.isEmpty?const[DropdownMenuItem<String>(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem<String>(value:'betania',child:Text('Betania · Huila'))]:reservoirs.map((r)=>DropdownMenuItem<String>(value:r['id'] as String,child:Text('${r['nombre']} · ${r['region']}'))).toList();
     return Scaffold(appBar:AppBar(title:const Text('Resultados HERMES'),actions:[IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():Text(message)):ListView(padding:const EdgeInsets.all(16),children:[
       const Text('OBSERVACIÓN SATELITAL · API V1',style:TextStyle(fontSize:11,letterSpacing:1.2)),const SizedBox(height:12),
       const Text('Resultados científicos publicados',style:TextStyle(fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:16),
-      DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:const[DropdownMenuItem(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem(value:'betania',child:Text('Betania · Huila'))],onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),
+      DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:reservoirOptions,onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),
       if(message.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:TechnicalNote(message)),
       const SizedBox(height:12),Text(d.summary['embalse']?['nombre'] as String? ?? reservoir,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
       Text('Datos generados: ${d.generatedUtc} UTC',style:mono.copyWith(fontSize:11,color:colors.onSurfaceVariant)),

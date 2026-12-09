@@ -38,7 +38,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       const Text('Resultados científicos publicados',style:TextStyle(fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:16),
       DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:const[DropdownMenuItem(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem(value:'betania',child:Text('Betania · Huila'))],onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;});refresh();}),
       if(message.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:TechnicalNote(message)),
-      const SizedBox(height:12),Text(d.summary['embalse']?['nombre'] as String???reservoir,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
+      const SizedBox(height:12),Text(d.summary['embalse']?['nombre'] as String? ?? reservoir,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
       Text('Datos generados: ${d.generatedUtc} UTC',style:mono.copyWith(fontSize:11,color:colors.onSurfaceVariant)),
       const SizedBox(height:12),_qualityBanner(d),
       const SizedBox(height:20),const Text('Indicadores',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
@@ -55,7 +55,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     ]))));
   }
   Widget _qualityBanner(HermesReservoirData d){
-    final latest=d.summary['ultima_escena'] as Map<String,dynamic>???{};
+    final latest=d.summary['ultima_escena'] as Map<String,dynamic>? ?? {};
     final valid=d.summary['ultima_escena_valida'] as Map<String,dynamic>???{};
     final quality=latest['calidad']??'sin_dato';
     return TechnicalNote('Última escena: ${date(latest['fecha'])} · ${quality.toString().replaceAll('_',' ')}. Última escena válida: ${date(valid['fecha'])}. No se presenta una escena parcial o no válida como medición confiable.');
@@ -64,11 +64,11 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final uncal=item['tipo_dato']=='estimado_no_calibrado';
     return Card(child:Padding(padding:const EdgeInsets.all(13),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(item['nombre'] as String???item['variable'] as String???'Indicador',style:const TextStyle(fontWeight:FontWeight.w600)),
+        Text(item['nombre'] as String? ?? item['variable'] as String? ?? 'Indicador',style:const TextStyle(fontWeight:FontWeight.w600)),
         const SizedBox(height:5),Text('${date(item['fecha'])} · ${item['calidad']??'sin calidad'} · Nivel: ${item['nivel']??'no_aplica'}',style:const TextStyle(fontSize:11)),
         if(uncal)const Text('Estimado, sin calibrar',style:TextStyle(fontSize:11,color:Color(0xffb45309))),
       ])),
-      const SizedBox(width:12),Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(value(item['valor']),style:mono.copyWith(fontSize:19)),Text(item['unidad'] as String???'',style:mono.copyWith(fontSize:10))]),
+      const SizedBox(width:12),Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(value(item['valor']),style:mono.copyWith(fontSize:19)),Text(item['unidad'] as String? ?? '',style:mono.copyWith(fontSize:10))]),
     ]))));
   }
   Widget _series(HermesReservoirData d){
@@ -116,7 +116,7 @@ class _HermesChart extends CustomPainter {
     const left=42.0,top=14.0,bottom=28.0;final width=size.width-left-8,height=size.height-top-bottom;
     for(var i=0;i<3;i++){final y=top+i*height/2;canvas.drawLine(Offset(left,y),Offset(size.width-8,y),Paint()..color=grid);final tp=TextPainter(text:TextSpan(text:(hi-i*span/2).toStringAsFixed(2),style:const TextStyle(fontSize:9)),textDirection:TextDirection.ltr)..layout();tp.paint(canvas,Offset(0,y-6));}
     Offset? previous;
-    for(var i=0;i<rows.length;i++){final r=rows[i],ok=r['calidad']!='no_valido'&&r['valor'] is num;if(!ok){previous=null;continue;}final v=(r['valor'] as num).toDouble(),x=left+(rows.length<2?0:i*width/(rows.length-1)),y=top+(hi-v)*height/span,point=Offset(x,y);if(r['calidad']=='valido'&&previous!=null)canvas.drawLine(previous,point,Paint()..color=line..strokeWidth=2);canvas.drawCircle(point,3.8,Paint()..color=r['calidad']=='parcial'?Colors.transparent:line..style=PaintingStyle.fill);if(r['calidad']=='parcial')canvas.drawCircle(point,3.8,Paint()..color=Colors.orange..style=PaintingStyle.stroke..strokeWidth=1.5);previous=point;}
+    for(var i=0;i<rows.length;i++){final r=rows[i];final ok=r['calidad']!='no_valido'&&r['valor'] is num;if(!ok){previous=null;continue;}final v=(r['valor'] as num).toDouble();final x=left+(rows.length<2?0:i*width/(rows.length-1));final y=top+(hi-v)*height/span;final point=Offset(x,y);if(r['calidad']=='valido'&&previous!=null)canvas.drawLine(previous,point,Paint()..color=line..strokeWidth=2);if(r['calidad']=='parcial'){canvas.drawCircle(point,3.8,Paint()..color=Colors.orange..style=PaintingStyle.stroke..strokeWidth=1.5);}else{canvas.drawCircle(point,3.8,Paint()..color=line);}previous=point;}
   }
   @override bool shouldRepaint(covariant _HermesChart old)=>old.rows!=rows||old.line!=line||old.grid!=grid;
 }

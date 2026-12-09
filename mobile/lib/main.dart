@@ -160,7 +160,8 @@ class _ReservoirHomeState extends State<ReservoirHome> {
   List<Widget> catalogView(DemoPackage data){
     final filtered=catalog.where((r)=>searchLabel('${r.name} ${r.region}').contains(searchLabel(search))).toList();
     return [const Text('Observación de embalses',style:TextStyle(fontSize:28,fontWeight:FontWeight.w600,height:1.2)),const SizedBox(height:12),
-      const Text('Seleccione un embalse para explorar sus imágenes e indicadores con contexto espacial y temporal.',style:TextStyle(fontSize:14,height:1.7)),const SizedBox(height:20),
+      const Text('Seleccione un embalse para explorar sus imágenes e indicadores con contexto espacial y temporal.',style:TextStyle(fontSize:14,height:1.7)),const SizedBox(height:14),
+      OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const HermesDashboardPage())),icon:const Icon(Icons.analytics_outlined),label:const Text('Consultar resultados públicos HERMES')),const SizedBox(height:20),
       TextField(decoration:const InputDecoration(labelText:'Buscar embalse',hintText:'Nombre o región',prefixIcon:Icon(Icons.search)),onChanged:(v)=>setState(()=>search=v)),const SizedBox(height:12),
       Row(children:[Expanded(child:Text('${filtered.length} ${filtered.length==1?'embalse disponible':'embalses disponibles'}',style:mono.copyWith(fontSize:11))),IconButton(tooltip:'Actualizar catálogo',onPressed:busy?null:refreshCatalog,icon:const Icon(Icons.refresh))]),const SizedBox(height:12),
       if(filtered.isEmpty)const Text('No hay embalses con esa búsqueda.'),

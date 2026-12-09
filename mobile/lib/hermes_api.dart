@@ -21,7 +21,7 @@ class HermesClient {
     if (uri.origin != origin.origin) throw const FormatException('La consulta HERMES debe ser del mismo origen.');
     return uri;
   }
-  Future<Map<String, dynamic>> _json(String path) async {
+  bool _validPayload(String path, dynamic value) {\n    if (value is! Map<String, dynamic>) return false;\n    final geo = path.endsWith('.geojson') || (path.endsWith('/poligonos.json') && value['type'] == 'FeatureCollection');\n    return geo ? value['type'] == 'FeatureCollection' : value['esquema'] == 'hermes-api/v1';\n  }\n  Future<Map<String, dynamic>> _json(String path) async {
     final now = DateTime.now();
     final cached = _cache[path];
     if (cached != null && now.isBefore(cached.expires)) return cached.value;
@@ -38,7 +38,7 @@ class HermesClient {
       if (fallback == null && stored != null) {
         try {
           final value = jsonDecode(stored);
-          if (value is Map<String, dynamic> && (path.endsWith('.geojson') ? value['type'] == 'FeatureCollection' : value['esquema'] == 'hermes-api/v1')) {
+          if (_validPayload(path, value)) {
             fallback = value;
             final expiry = DateTime.fromMillisecondsSinceEpoch(storedAt).add(_ttl);
             _cache[path] = _CacheEntry(value, expiry);
@@ -60,7 +60,7 @@ class HermesClient {
         final response = await _http.get(_uri(path), headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
         if (response.statusCode != 200) throw HermesException('No fue posible consultar HERMES (' + response.statusCode.toString() + ').');
         final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-        if (decoded is! Map<String, dynamic> || (path.endsWith('.geojson') ? decoded['type'] != 'FeatureCollection' : decoded['esquema'] != 'hermes-api/v1')) throw const FormatException('La respuesta no cumple el contrato de datos HERMES.');
+        if (!_validPayload(path, decoded)) throw const FormatException('La respuesta no cumple el contrato de datos HERMES.');
         _cache[path] = _CacheEntry(decoded, DateTime.now().add(_ttl));
         if (prefs != null) { try { await prefs.setString(storageKey, jsonEncode(decoded)); await prefs.setInt('$storageKey:savedAt', now.millisecondsSinceEpoch); } catch (_) {} }
         return decoded;

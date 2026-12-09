@@ -63,7 +63,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       const SizedBox(height:18),_sceneRecords(d),
       const SizedBox(height:20),const Text('Capas geográficas',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       _map(d),
-      const SizedBox(height:16),const TechnicalNote('NDTI es un indicador relativo de turbidez, no una concentración de sedimentos. Los valores en mg/L o FNU se muestran como estimados, sin calibrar. Los niveles de alerta se toman directamente de HERMES.'),
+      const SizedBox(height:16),const TechnicalNote('NDTI y la razón B04/B03 son indicadores relativos, no concentraciones medidas. NDWI se usa para delimitar agua, no para estimar sedimentos. Los valores en mg/L o FNU se muestran como estimados, sin calibrar. Los niveles de alerta se toman directamente de HERMES.'),
       const SizedBox(height:20),const Text('Fuente: HERMES API v1 · Los resultados son públicos. La exportación se realiza desde el espacio autorizado.',style:TextStyle(fontSize:12,height:1.6)),
     ])));
   }
@@ -112,6 +112,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       Text('${model['modelo']??'Clasificador'} · Estado: ${model['estado']??'sin dato'}'),
       Text('Exactitud: ${model['exactitud_global']==null?'—':'${((model['exactitud_global'] as num)*100).toStringAsFixed(2)} %'} · Kappa: ${value(model['kappa'])} · IoU: ${value(model['iou_rf_ndwi_mediana'])}',style:mono.copyWith(fontSize:11)),
       if(model['limitacion'] is String)Text(model['limitacion'] as String,style:const TextStyle(fontSize:11,height:1.5)),
+      Text('Entrenado: ${model['entrenado_utc']??'fecha no informada'} · Fuente: HERMES API v1',style:const TextStyle(fontSize:10,height:1.5)),
     ])));
   }
   Widget _forest(HermesReservoirData d){
@@ -177,7 +178,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:.86)]),
         if(polygons.isNotEmpty)PolygonLayer(polygons:polygons),
       ])),
-      Text('${layer.toUpperCase()} · ${selected['fecha']} · ${layer=='ndti'?'Indicador relativo, sin calibrar':layer=='sst'?'Estimado, sin calibrar':'Capa publicada por HERMES'} · contornos del embalse y la cuenca',style:const TextStyle(fontSize:11,height:1.6)),
+      Text('${layer.toUpperCase()} · ${selected['fecha']} · ${layer=='ndti'?'Indicador relativo, sin calibrar':layer=='sst'?'Estimado, sin calibrar':'Capa publicada por HERMES'} · Fuente HERMES API v1 · contornos del embalse y la cuenca',style:const TextStyle(fontSize:11,height:1.6)),
     ]);
   }
 }

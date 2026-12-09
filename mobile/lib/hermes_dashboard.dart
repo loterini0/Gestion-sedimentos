@@ -45,8 +45,10 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:reservoirOptions,onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),
       if(message.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:TechnicalNote(message)),
       const SizedBox(height:12),Text(d.summary['embalse']?['nombre'] as String? ?? reservoir,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
+      Text('Estado general: ${d.summary['estado_general']??'sin dato'}',style:const TextStyle(fontSize:12)),
       Text('Datos generados: ${d.generatedUtc} UTC',style:mono.copyWith(fontSize:11,color:colors.onSurfaceVariant)),
       const SizedBox(height:12),_qualityBanner(d),
+      const SizedBox(height:12),Text(d.summary['sintesis'] as String? ?? 'Sin síntesis publicada.',style:const TextStyle(fontSize:13,height:1.6)),
       const SizedBox(height:20),const Text('Indicadores',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       for(final item in d.indicators.where((x)=>x['calidad']!='no_valido'))_indicator(item,d),
       const SizedBox(height:16),const Text('Pronóstico publicado',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:10),_forecast(d),
@@ -71,7 +73,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final latest=d.summary['ultima_escena'] as Map<String,dynamic>? ?? {};
     final valid=d.summary['ultima_escena_valida'] as Map<String,dynamic>? ??{};
     final quality=latest['calidad']??'sin_dato';
-    return TechnicalNote('Última escena: ${date(latest['fecha'])} · ${quality.toString().replaceAll('_',' ')}. Última escena válida: ${date(valid['fecha'])}. No se presenta una escena parcial o no válida como medición confiable.');
+    return TechnicalNote('Última escena: ${date(latest['fecha'])} · ${quality.toString().replaceAll('_',' ')} · cobertura ${value(latest['cobertura_pct'])} %. Última escena válida: ${date(valid['fecha'])}. No se presenta una escena parcial o no válida como medición confiable.');
   }
   Widget _indicator(Map<String,dynamic> item,HermesReservoirData d){
     final uncal=item['tipo_dato']=='estimado_no_calibrado';

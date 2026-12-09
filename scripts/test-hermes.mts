@@ -52,3 +52,25 @@ test('HERMES proxy serves only monthly polygon GeoJSON paths from the reservoir 
  assert.equal((await response.json() as {type:string}).type,'FeatureCollection');
  assert.equal((await hermesPublicApi(request('amani/poligono/../../secret.geojson'),fetcher)).status,404);
 });
+
+test('HERMES proxy supports every published PNG layer type',async()=>{
+ const types=['rgb','ndwi','ndti','ndci','sst','rf'];
+ const paths:string[]=[];
+ const fetcher=(async(input)=>{
+  const url=new URL(String(input));paths.push(url.pathname);
+  if(url.pathname.endsWith('/capas.json')){
+   return new Response(JSON.stringify({capas:types.map(capa=>({capa,url:'betania/capas/2026-11_'+capa+'.png'}))}),{headers:{'Content-Type':'application/json'}});
+  }
+  return new Response(new Uint8Array([137,80,78,71]),{headers:{'Content-Type':'image/png'}});
+ }) as typeof fetch;
+ const manifest=await hermesPublicApi(request('betania/capas.json'),fetcher);
+ const value=await manifest.json() as {capas:{capa:string;url:string}[]};
+ assert.deepEqual(value.capas.map(x=>x.capa).sort(),types.slice().sort());
+ for(const layer of value.capas){
+  const assetUrl=new URL(layer.url,'https://example.test');
+  const response=await hermesPublicApi(new Request(assetUrl),fetcher);
+  assert.equal(response.status,200,layer.capa);
+  assert.equal(response.headers.get('content-type'),'image/png');
+ }
+ assert.equal(paths.length,types.length+1);
+});

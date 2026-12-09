@@ -32,7 +32,7 @@ class FakeHermesClient extends HermesClient {
 
 void main(){
   testWidgets('visor HERMES expone las seis capas, selector temporal y controles cartográficos',(tester)async{
-    await tester.view.setPhysicalSize(const Size(390,844));
+    tester.view.physicalSize=const Size(390,844);
     await tester.pumpWidget(MaterialApp(home:HermesDashboardPage(client:FakeHermesClient(),networkLayers:false)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds:250));
@@ -55,7 +55,7 @@ void main(){
   });
 
   testWidgets('visor HERMES se adapta a pantallas estrechas',(tester)async{
-    await tester.view.setPhysicalSize(const Size(320,900));
+    tester.view.physicalSize=const Size(320,900);
     await tester.pumpWidget(MaterialApp(home:MediaQuery(data:const MediaQueryData(size:Size(320,900),textScaler:TextScaler.linear(1.5)),child:HermesDashboardPage(client:FakeHermesClient(),networkLayers:false))));
     await tester.pump();
     await tester.pump(const Duration(milliseconds:250));

@@ -10,7 +10,8 @@ const script = `
 const API='/api/public/v1/hermes/';
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(window.location.search);
-const requestedReservoir=query.get('embalse');\nlet reservoir=['amani','betania'].includes(requestedReservoir)?requestedReservoir:'amani',catalog=null,monthly=[],summary=null,layers=[],sceneSeries={},bitacora={},classifier={},forest={},domain=null,watershed=null,monthlyPolygons=null,map=null,overlay=null,boundaryLayer=null,watershedLayer=null,polygonLayer=null;
+const requestedReservoir=query.get('embalse');
+let reservoir=['amani','betania'].includes(requestedReservoir)?requestedReservoir:'amani',catalog=null,monthly=[],summary=null,layers=[],sceneSeries={},bitacora={},classifier={},forest={},domain=null,watershed=null,monthlyPolygons=null,map=null,overlay=null,boundaryLayer=null,watershedLayer=null,polygonLayer=null;
 const fmt=(v,d=3)=>v==null?'—':Number(v).toLocaleString('es-CO',{maximumFractionDigits:d});
 const dateLabel=s=>s?new Date(s+'T12:00:00Z').toLocaleDateString('es-CO',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}):'Sin fecha';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

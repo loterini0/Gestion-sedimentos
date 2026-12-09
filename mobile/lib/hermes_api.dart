@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Native Flutter client for the public HERMES v1 feed.
 /// Reads through this project's same-origin proxy, not the third-party host.
@@ -10,6 +11,7 @@ class HermesClient {
   final http.Client _http;
   final Map<String, _CacheEntry> _cache = {};
   final Map<String, Future<Map<String, dynamic>>> _pending = {};
+  bool lastFetchWasStale = false;
   HermesClient({http.Client? client, String? baseUrl}) : _http = client ?? http.Client(), base = baseUrl ?? _defaultBase;
   Uri _uri(String path) {
     final origin = Uri.parse(base);
@@ -20,17 +22,54 @@ class HermesClient {
     return uri;
   }
   Future<Map<String, dynamic>> _json(String path) async {
+    final now = DateTime.now();
     final cached = _cache[path];
-    if (cached != null && DateTime.now().isBefore(cached.expires)) return cached.value;
+    if (cached != null && now.isBefore(cached.expires)) return cached.value;
     final existing = _pending[path];
     if (existing != null) return existing;
     final task = () async {
-      final response = await _http.get(_uri(path), headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) throw HermesException('No fue posible consultar HERMES (' + response.statusCode.toString() + ').');
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (decoded is! Map<String, dynamic> || decoded['esquema'] != 'hermes-api/v1') throw const FormatException('La respuesta no cumple el esquema HERMES v1.');
-      _cache[path] = _CacheEntry(decoded, DateTime.now().add(_ttl));
-      return decoded;
+      final prefs = await SharedPreferences.getInstance();
+      final storageKey = 'hermes.v1:$path';
+      final attemptKey = '$storageKey:attempt';
+      Map<String, dynamic>? fallback = cached?.value;
+      final storedAt = prefs.getInt('$storageKey:savedAt') ?? 0;
+      final stored = prefs.getString(storageKey);
+      if (fallback == null && stored != null) {
+        try {
+          final value = jsonDecode(stored);
+          if (value is Map<String, dynamic> && value['esquema'] == 'hermes-api/v1') {
+            fallback = value;
+            final expiry = DateTime.fromMillisecondsSinceEpoch(storedAt).add(_ttl);
+            _cache[path] = _CacheEntry(value, expiry);
+            if (now.isBefore(expiry)) return value;
+          }
+        } catch (_) {}
+      }
+      final lastAttempt = prefs.getInt(attemptKey) ?? 0;
+      if (lastAttempt > 0 && now.difference(DateTime.fromMillisecondsSinceEpoch(lastAttempt)) < _ttl) {
+        if (fallback != null) {
+          lastFetchWasStale = true;
+          return fallback;
+        }
+        throw HermesException('HERMES ya fue consultado recientemente. Intente de nuevo después de una hora.');
+      }
+      await prefs.setInt(attemptKey, now.millisecondsSinceEpoch);
+      try {
+        final response = await _http.get(_uri(path), headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
+        if (response.statusCode != 200) throw HermesException('No fue posible consultar HERMES (' + response.statusCode.toString() + ').');
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is! Map<String, dynamic> || decoded['esquema'] != 'hermes-api/v1') throw const FormatException('La respuesta no cumple el esquema HERMES v1.');
+        _cache[path] = _CacheEntry(decoded, DateTime.now().add(_ttl));
+        await prefs.setString(storageKey, jsonEncode(decoded));
+        await prefs.setInt('$storageKey:savedAt', now.millisecondsSinceEpoch);
+        return decoded;
+      } catch (_) {
+        if (fallback != null) {
+          lastFetchWasStale = true;
+          return fallback;
+        }
+        rethrow;
+      }
     }();
     _pending[path] = task;
     try { return await task; } finally { _pending.remove(path); }

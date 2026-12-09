@@ -57,7 +57,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       _map(d),
       const SizedBox(height:16),const TechnicalNote('NDTI es un indicador relativo de turbidez, no una concentración de sedimentos. Los valores en mg/L o FNU se muestran como estimados, sin calibrar. Los niveles de alerta se toman directamente de HERMES.'),
       const SizedBox(height:20),const Text('Fuente: HERMES API v1 · Los resultados son públicos. La exportación se realiza desde el espacio autorizado.',style:TextStyle(fontSize:12,height:1.6)),
-    ]))));
+    ])));
   }
   Widget _qualityBanner(HermesReservoirData d){
     final latest=d.summary['ultima_escena'] as Map<String,dynamic>? ?? {};
@@ -76,7 +76,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         Text('Fuente: $source',style:const TextStyle(fontSize:10,height:1.5)),
       ])),
       const SizedBox(width:12),Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(value(item['valor']),style:mono.copyWith(fontSize:19)),Text(item['unidad'] as String? ?? '',style:mono.copyWith(fontSize:10))]),
-    ]))));
+    ])));
   }
   Widget _forecast(HermesReservoirData d){
     final forecast=d.summary['pronostico'] as Map<String,dynamic>? ?? {};

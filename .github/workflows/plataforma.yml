@@ -1,10 +1,10 @@
 name: Plataforma web y Android
 on:
   push:
-    branches: [main, 'feat/plataforma-web-android']
-    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'scripts/test-science.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
+    branches: [main, 'feat/plataforma-web-android', 'feat/integracion-hermes']
+    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'scripts/test-science.mts', 'scripts/test-hermes.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
   pull_request:
-    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'scripts/test-science.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
+    paths: ['mobile/**', 'lib/platform/**', 'scripts/test-platform.mts', 'scripts/test-science.mts', 'scripts/test-hermes.mts', 'public/platform-demo/**', '.github/workflows/plataforma.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,7 +49,7 @@ jobs:
               path=pathlib.Path(os.environ['RUNNER_TEMP'])/'sedimentos-release.jks'
               path.write_bytes(base64.b64decode(source,validate=True))
               path.chmod(0o600)
-              with open(os.environ['GITHUB_ENV'],'a') as out:out.write('ANDROID_KEYSTORE_PATH='+str(path)+'\n')
+              with open(os.environ['GITHUB_ENV'],'a') as out:out.write('ANDROID_KEYSTORE_PATH='+str(path)+'\\n')
           PY_SIGN
       - run: python3 mobile/build.py
         env:

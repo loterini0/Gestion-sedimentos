@@ -1,47 +1,65 @@
-import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gestion_sedimentos/main.dart';
-import 'package:gestion_sedimentos/data.dart';
+import 'package:gestion_sedimentos/hermes_api.dart';
+import 'package:gestion_sedimentos/hermes_dashboard.dart';
 
-Future<void> fonts()async{
-  for(final family in ['IBM Plex Sans','IBM Plex Mono']){
-    final loader=FontLoader(family)..addFont(rootBundle.load('assets/fonts/${family=='IBM Plex Sans'?'IBMPlexSans-Regular':'IBMPlexMono-Regular'}.ttf'));
-    if(family=='IBM Plex Sans')loader.addFont(rootBundle.load('assets/fonts/IBMPlexSans-SemiBold.ttf'));
-    await loader.load();
+class FakeHermesClient extends HermesClient {
+  FakeHermesClient():super(baseUrl:'https://example.test');
+  static const _emptyGeo={'type':'FeatureCollection','features':<dynamic>[]};
+  static const _types=['rgb','ndwi','ndti','ndci','sst','rf'];
+  @override Future<Map<String,dynamic>> status() async=>{'exito':true};
+  @override Future<Map<String,dynamic>> catalog() async=>{'embalses':[{'id':'amani','nombre':'Amaní','region':'Caldas','presa':[5.56056,-74.88667]}]};
+  @override Future<Map<String,dynamic>> polygon(String id,String period) async=>_emptyGeo;
+  @override Future<HermesReservoirData> reservoir(String id) async {
+    final bounds=[[5.4,-74.96],[5.58,-74.88]];
+    final layers=_types.map((type)=>{'fecha':'2026-11-01','periodo':'mensual','capa':type,'url':'/api/public/v1/hermes/amani/asset?path=amani/capas/2026-11_$type.png','limites':bounds}).toList();
+    return HermesReservoirData(
+      summary:{'embalse':{'id':'amani','nombre':'Embalse Amaní','region':'Caldas','presa':[5.56056,-74.88667],'limites':bounds},'estado_general':'normal','ultima_escena':{'fecha':'2026-12-08','calidad':'no_valido','cobertura_pct':0},'ultima_escena_valida':{'fecha':'2026-11-13'},'indicadores':[],'pronostico':{}},
+      monthly:{'registros':[]},alerts:{'activas':[],'historico':[]},
+      layers:{'capas':layers,'leyendas':{
+        'rgb':{'etiqueta':'Color natural','bandas':['B04','B03','B02']},
+        'ndwi':{'min':-1,'max':1,'paleta':['#8c510a','#f6e8c3','#c7eae5','#01665e'],'etiqueta':'NDWI'},
+        'ndti':{'min':-.5,'max':-.02,'paleta':['#ffffd4','#fed98e','#fe9929','#d95f0e','#993404'],'etiqueta':'NDTI'},
+        'ndci':{'min':-.3,'max':.1,'paleta':['#f7fcf5','#c7e9c0','#74c476','#238b45','#00441b'],'etiqueta':'NDCI'},
+        'sst':{'min':1,'max':15,'paleta':['#fff7ec','#fdd49e','#fc8d59','#d7301f','#7f0000'],'etiqueta':'SST estimado'},
+        'rf':{'min':0,'max':1,'paleta':['#d9d9d9','#08519c'],'etiqueta':'Clasificador de agua'},
+      }},
+      scenes:{'registros':[]},log:{},classifier:{},forest:{},domain:_emptyGeo,watershed:_emptyGeo,polygons:{'poligonos':[]},monthlyPolygon:_emptyGeo,
+    );
   }
+  @override void dispose(){}
 }
-Future<void> capture(WidgetTester tester,String name)async{
-  if(!const bool.fromEnvironment('CAPTURE_UI'))return;
-  final boundary=tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('review-frame')));
-  await tester.runAsync(()async{
-    final image=await boundary.toImage(pixelRatio:1);final data=await image.toByteData(format:ui.ImageByteFormat.png);image.dispose();
-    final directory=Directory('build/review')..createSync(recursive:true);File('${directory.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
-  });
-}
+
 void main(){
-  testWidgets('offline public catalog, map, gaps, provenance and themes remain usable',(tester)async{
-    final package=await tester.runAsync(DemoPackage.load);await tester.runAsync(fonts);
-    tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
-    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(RepaintBoundary(key:const ValueKey('review-frame'),child:SedimentosApp(package:package,connectOnStart:false,networkTiles:false)));
-    await tester.pumpAndSettle();expect(find.text('Observación de embalses'),findsOneWidget);expect(find.text('Amaní'),findsOneWidget);await capture(tester,'catalogo-claro');
-    await tester.tap(find.text('Explorar este embalse'));await tester.pumpAndSettle();expect(find.text('Visor geográfico'),findsOneWidget);expect(find.textContaining('Demostración:'),findsOneWidget);expect(tester.takeException(),isNull);await capture(tester,'visor-claro');
-    await tester.tap(find.text('Evolución'));await tester.pumpAndSettle();expect(find.text('Evolución temporal'),findsOneWidget);expect(find.text('Sin dato válido'),findsNWidgets(2));expect(tester.takeException(),isNull);await capture(tester,'serie-claro');
-    await tester.tap(find.byTooltip('Activar modo oscuro'));await tester.pumpAndSettle();await capture(tester,'serie-oscuro');
-    await tester.tap(find.text('Datos'));await tester.pumpAndSettle();expect(find.text('Datos y acceso'),findsOneWidget);expect(tester.takeException(),isNull);
+  testWidgets('visor HERMES expone las seis capas, selector temporal y controles cartográficos',(tester)async{
+    await tester.view.setPhysicalSize(const Size(390,844));
+    await tester.pumpWidget(MaterialApp(home:HermesDashboardPage(client:FakeHermesClient(),networkLayers:false)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds:250));
+    expect(find.text('Resultados científicos publicados'),findsOneWidget);
+    expect(find.text('Capas geográficas'),findsOneWidget);
+    final layer=find.byKey(const ValueKey('layer-rgb'));
+    await tester.ensureVisible(layer);
+    await tester.tap(layer);
+    await tester.pumpAndSettle();
+    for(final type in ['rgb','ndwi','ndti','ndci','sst','rf'])expect(find.text(type.toUpperCase()),findsOneWidget);
+    await tester.tap(find.text('NDTI').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('layer-ndti')),findsOneWidget);
+    expect(find.text('Fondo del mapa'),findsOneWidget);
+    expect(find.text('Contorno del agua'),findsOneWidget);
+    expect(find.text('Dominio JRC'),findsOneWidget);
+    expect(find.text('Cuenca aportante'),findsOneWidget);
+    expect(find.text('Presa'),findsOneWidget);
+    expect(tester.takeException(),isNull);
   });
-  testWidgets('320 px and 200 percent reading options do not overflow',(tester)async{
-    final package=await tester.runAsync(DemoPackage.load);
-    tester.view.physicalSize=const Size(320,900);tester.view.devicePixelRatio=1;
-    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(SedimentosApp(package:package,connectOnStart:false,networkTiles:false));await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Opciones de accesibilidad'));await tester.pumpAndSettle();
-    final slider=tester.widget<Slider>(find.byType(Slider));slider.onChanged!(2);await tester.pumpAndSettle();expect(tester.takeException(),isNull);
-    await tester.ensureVisible(find.text('Cerrar opciones'));await tester.tap(find.text('Cerrar opciones'));await tester.pumpAndSettle();
-    for(final tab in ['Visor','Evolución','Datos','Embalses']){await tester.tap(find.text(tab));await tester.pumpAndSettle();expect(tester.takeException(),isNull,reason:tab);}
+
+  testWidgets('visor HERMES se adapta a pantallas estrechas',(tester)async{
+    await tester.view.setPhysicalSize(const Size(320,900));
+    await tester.pumpWidget(MaterialApp(home:MediaQuery(data:const MediaQueryData(size:Size(320,900),textScaler:TextScaler.linear(1.5)),child:HermesDashboardPage(client:FakeHermesClient(),networkLayers:false))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds:250));
+    await tester.ensureVisible(find.text('Capas geográficas'));
+    expect(tester.takeException(),isNull);
   });
 }

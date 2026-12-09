@@ -71,10 +71,10 @@ void main() {
     expect(transport.requests, hasLength(1));
   });
 
-  test('rechaza origen no HTTPS y rutas que intentan salir del proxy', () {
+  test('rechaza origen no HTTPS', () async {
     final insecure = HermesClient(baseUrl: 'http://example.test');
     addTearDown(insecure.dispose);
-    expect(insecure.status(), throwsA(isA<FormatException>()));
+    await expectLater(insecure.status(), throwsA(isA<FormatException>()));
 
   });
 }

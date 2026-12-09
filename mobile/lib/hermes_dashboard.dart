@@ -141,9 +141,10 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   }
   Widget _series(HermesReservoirData d){
     final colors=Theme.of(context).colorScheme;
+    final vars=(d.monthly['registros'] as List? ?? const[]).whereType<Map<String,dynamic>>().map((r)=>r['variable'] as String).where((v)=>v.isNotEmpty).toSet().toList()..sort();
+    if(vars.isEmpty)return const TechnicalNote('No hay una serie mensual publicada para este embalse. Las demás capas y productos disponibles se mantienen visibles.');
+    if(!vars.contains(variable))variable=vars.first;
     final records=((d.monthly['registros'] as List?)??const[]).whereType<Map<String,dynamic>>().where((r)=>r['variable']==variable).toList()..sort((a,b)=>(a['fecha'] as String).compareTo(b['fecha'] as String));
-    final vars=(d.monthly['registros'] as List? ?? const[]).whereType<Map<String,dynamic>>().map((r)=>r['variable'] as String).toSet().toList()..sort();
-    if(!vars.contains(variable)&&vars.isNotEmpty)variable=vars.first;
     final rows=records.where((r)=>r['calidad']!='no_valido'&&r['valor'] is num).toList();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       DropdownButtonFormField<String>(key:ValueKey(variable),initialValue:variable,decoration:const InputDecoration(labelText:'Variable'),items:vars.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>variable=v);}),
@@ -168,7 +169,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final south=(bounds[0][0] as num).toDouble(),west=(bounds[0][1] as num).toDouble(),north=(bounds[1][0] as num).toDouble(),east=(bounds[1][1] as num).toDouble();
     final area=LatLngBounds(LatLng(south,west),LatLng(north,east));
     final domainRings=_safeRings(d.domain),watershedRings=_safeRings(d.watershed),monthlyRings=_safeRings(_polygonCollection(d.polygons));
-    final boundaryPoints=[...domainRings,...watershedRings].expand((ring)=>ring.outer).map((p)=>LatLng(p[1],p[0])).toList();
+    final boundaryPoints=[...domainRings,...watershedRings,...monthlyRings].expand((ring)=>ring.outer).map((p)=>LatLng(p[1],p[0])).toList();
     final cameraBounds=boundaryPoints.isEmpty?area:LatLngBounds.fromPoints([...boundaryPoints,LatLng(south,west),LatLng(north,east)]);
     final polygons=[..._polygons(domainRings,Colors.teal),..._polygons(watershedRings,Colors.deepOrange),..._polygons(monthlyRings,Colors.blue)];
     final uri=Uri.parse(client.base).resolve(selected['url'] as String);

@@ -38,14 +38,14 @@ void main(){
     await tester.pump(const Duration(milliseconds:250));
     expect(find.text('Resultados científicos publicados'),findsOneWidget);
     expect(find.text('Capas geográficas'),findsOneWidget);
-    final layer=find.byKey(const ValueKey('layer-rgb'));
+    final layer=find.byKey(const ValueKey('layer-ndti'));
     await tester.ensureVisible(layer);
     await tester.tap(layer);
     await tester.pumpAndSettle();
     for(final type in ['rgb','ndwi','ndti','ndci','sst','rf'])expect(find.text(type.toUpperCase()),findsAtLeastNWidgets(1));
-    await tester.tap(find.text('NDTI').last);
+    await tester.tap(find.text('NDWI').last);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('layer-ndti')),findsOneWidget);
+    expect(find.byKey(const ValueKey('layer-ndwi')),findsOneWidget);
     expect(find.text('Fondo del mapa'),findsOneWidget);
     expect(find.text('Contorno del agua'),findsOneWidget);
     expect(find.text('Dominio JRC'),findsOneWidget);

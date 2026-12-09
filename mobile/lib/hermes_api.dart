@@ -38,7 +38,7 @@ class HermesClient {
       if (fallback == null && stored != null) {
         try {
           final value = jsonDecode(stored);
-          if (value is Map<String, dynamic> && value['esquema'] == 'hermes-api/v1') {
+          if (value is Map<String, dynamic> && (path.endsWith('.geojson') ? value['type'] == 'FeatureCollection' : value['esquema'] == 'hermes-api/v1')) {
             fallback = value;
             final expiry = DateTime.fromMillisecondsSinceEpoch(storedAt).add(_ttl);
             _cache[path] = _CacheEntry(value, expiry);
@@ -59,7 +59,7 @@ class HermesClient {
         final response = await _http.get(_uri(path), headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 20));
         if (response.statusCode != 200) throw HermesException('No fue posible consultar HERMES (' + response.statusCode.toString() + ').');
         final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-        if (decoded is! Map<String, dynamic> || decoded['esquema'] != 'hermes-api/v1') throw const FormatException('La respuesta no cumple el esquema HERMES v1.');
+        if (decoded is! Map<String, dynamic> || (path.endsWith('.geojson') ? decoded['type'] != 'FeatureCollection' : decoded['esquema'] != 'hermes-api/v1')) throw const FormatException('La respuesta no cumple el contrato de datos HERMES.');
         _cache[path] = _CacheEntry(decoded, DateTime.now().add(_ttl));
         if (prefs != null) { try { await prefs.setString(storageKey, jsonEncode(decoded)); await prefs.setInt('$storageKey:savedAt', now.millisecondsSinceEpoch); } catch (_) {} }
         return decoded;
@@ -80,8 +80,8 @@ class HermesClient {
     if (!const {'amani', 'betania'}.contains(id)) throw const FormatException('Embalse HERMES no reconocido.');
     final values = await Future.wait([_json('/api/public/v1/hermes/' + id + '/resumen.json'), _json('/api/public/v1/hermes/' + id + '/serie_mensual.json'), _json('/api/public/v1/hermes/' + id + '/alertas.json'), _json('/api/public/v1/hermes/' + id + '/capas.json')]);
     Future<Map<String,dynamic>> optional(String name) async { try { return await _json('/api/public/v1/hermes/' + id + '/' + name); } catch (_) { return <String,dynamic>{}; } }
-    final extra = await Future.wait([optional('serie_escena.json'), optional('bitacora.json'), optional('clasificador.json'), optional('cuenca_bosque.json')]);
-    return HermesReservoirData(summary: values[0], monthly: values[1], alerts: values[2], layers: values[3], scenes: extra[0], log: extra[1], classifier: extra[2], forest: extra[3]);
+    final extra = await Future.wait([optional('serie_escena.json'), optional('bitacora.json'), optional('clasificador.json'), optional('cuenca_bosque.json'), optional('dominio.geojson'), optional('cuenca.geojson')]);
+    return HermesReservoirData(summary: values[0], monthly: values[1], alerts: values[2], layers: values[3], scenes: extra[0], log: extra[1], classifier: extra[2], forest: extra[3], domain: extra[4], watershed: extra[5]);
   }
   void clearCache() => _cache.clear();
   void dispose() => _http.close();
@@ -89,8 +89,8 @@ class HermesClient {
 class _CacheEntry { final Map<String, dynamic> value; final DateTime expires; const _CacheEntry(this.value, this.expires); }
 class HermesException implements Exception { final String message; const HermesException(this.message); @override String toString() => message; }
 class HermesReservoirData {
-  final Map<String, dynamic> summary, monthly, alerts, layers, scenes, log, classifier, forest;
-  const HermesReservoirData({required this.summary, required this.monthly, required this.alerts, required this.layers, required this.scenes, required this.log, required this.classifier, required this.forest});
+  final Map<String, dynamic> summary, monthly, alerts, layers, scenes, log, classifier, forest, domain, watershed;
+  const HermesReservoirData({required this.summary, required this.monthly, required this.alerts, required this.layers, required this.scenes, required this.log, required this.classifier, required this.forest, required this.domain, required this.watershed});
   String get reservoirId => summary['embalse']?['id'] as String? ?? '';
   String get generatedUtc => summary['generado_utc'] as String? ?? '';
   String get latestSceneDate => summary['ultima_escena']?['fecha'] as String? ?? '';

@@ -54,6 +54,7 @@ async function loadLayer(kind){
  if(polygon&&polygon.calidad!=='no_valido'){
   try{
    const geo=await get(reservoir+'/poligono/'+period+'.geojson');
+   if($('layer-date').value!==period)return;
    if(geo?.type==='FeatureCollection'){
     polygonLayer=L.geoJSON(geo,{style:{color:'#2563eb',weight:1.5,fillOpacity:.12}}).addTo(map);
     polygonNote='Polígono mensual '+polygon.calidad+'.';

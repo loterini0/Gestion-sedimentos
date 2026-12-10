@@ -21,6 +21,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   String reservoir='amani',variable='ndti_mediana',sceneVariable='ndti_mediana',layer='ndti',layerDate='',message='',mapBase='sat';
   double layerOpacity=.85;
   bool showWater=true,showDomain=true,showWatershed=false,showDam=true,loading=false;
+  int activeTab=0;
   @override void initState(){super.initState();refresh();}
   @override void dispose(){client.dispose();super.dispose();}
   Future<void> refresh()async{
@@ -43,38 +44,190 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   String date(dynamic v)=>v is String&&v.length>=10?v.substring(0,10):'Sin fecha';
   Widget _allFields(Map<String,dynamic> item){if(item.isEmpty)return const SizedBox.shrink();return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[for(final entry in item.entries)Padding(padding:const EdgeInsets.symmetric(vertical:2),child:Text('${entry.key.replaceAll('_',' ')}: ${entry.value??'—'}',style:const TextStyle(fontSize:11,height:1.45)))]);}
   @override Widget build(BuildContext context){
-    final d=data,colors=Theme.of(context).colorScheme;
-    final reservoirOptions=reservoirs.isEmpty?const[DropdownMenuItem<String>(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem<String>(value:'betania',child:Text('Betania · Huila'))]:reservoirs.map((r)=>DropdownMenuItem<String>(value:r['id'] as String,child:Text('${r['nombre']} · ${r['region']}'))).toList();
-    return Scaffold(appBar:AppBar(title:LayoutBuilder(builder:(context,constraints)=>Text(constraints.maxWidth<360?'Sedimentos':'Gestión de sedimentos',maxLines:1,overflow:TextOverflow.ellipsis)),titleSpacing:12,actions:[if(widget.onTheme!=null)IconButton(tooltip:widget.dark?'Activar modo claro':'Activar modo oscuro',onPressed:widget.onTheme,icon:Icon(widget.dark?Icons.light_mode:Icons.dark_mode)),if(widget.onAccessibility!=null)IconButton(tooltip:'Opciones de accesibilidad',onPressed:widget.onAccessibility,icon:const Icon(Icons.accessibility_new)),IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():const Text('Los resultados publicados no están disponibles temporalmente.')):ListView(padding:const EdgeInsets.all(16),children:[
-      const Text('OBSERVACIÓN SATELITAL · API V1',style:TextStyle(fontSize:11,letterSpacing:1.2)),const SizedBox(height:12),
-      const Text('Resultados científicos publicados',style:TextStyle(fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:16),
-      DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:reservoirOptions,onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),
-      const SizedBox(height:12),Text(d.summary['embalse']?['nombre'] as String? ?? reservoir,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
-      Text('Estado general: ${d.summary['estado_general']??'sin dato'}',style:const TextStyle(fontSize:12)),
-      Text('Datos generados: ${d.generatedUtc} UTC',style:mono.copyWith(fontSize:11,color:colors.onSurfaceVariant)),
-      const SizedBox(height:12),_qualityBanner(d),
-      const SizedBox(height:12),Text(d.summary['sintesis'] as String? ?? 'Sin síntesis publicada.',style:const TextStyle(fontSize:13,height:1.6)),
-      const SizedBox(height:20),const Text('Indicadores',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
-      for(final item in d.indicators)_indicator(item,d),
-      const SizedBox(height:16),const Text('Pronóstico publicado',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:10),_forecast(d),
-      const SizedBox(height:20),const Text('Evolución mensual',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
-      _series(d),
-      const SizedBox(height:20),const Text('Alertas publicadas',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
-      if(d.activeAlerts.isEmpty)const Text('No hay alertas activas publicadas para este embalse.'),
-      for(final alert in d.activeAlerts)Card(child:Padding(padding:const EdgeInsets.all(12),child:_allFields(alert))),
-      if(d.historicalAlerts.isNotEmpty)const Padding(padding:EdgeInsets.only(top:12,bottom:6),child:Text('Historial reciente',style:TextStyle(fontWeight:FontWeight.w600))),
-      for(final alert in d.historicalAlerts)Card(child:Padding(padding:const EdgeInsets.all(10),child:_allFields(alert))),
-      const SizedBox(height:18),_bitacora(d),
-      const SizedBox(height:18),_classifier(d),
-      const SizedBox(height:18),_forest(d),
-      const SizedBox(height:18),_polygonInventory(d),
-      const SizedBox(height:18),_sceneRecords(d),
-      const SizedBox(height:20),const Text('Capas geográficas',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
-      _map(d),
-      const SizedBox(height:16),const TechnicalNote('NDTI y la razón B04/B03 son indicadores relativos, no concentraciones medidas. NDWI se usa para delimitar agua, no para estimar sedimentos. Los valores en mg/L o FNU se muestran como estimados, sin calibrar. Los niveles de alerta se toman directamente de HERMES.'),
-      const SizedBox(height:20),const Text('Fuente: HERMES API v1 · Los resultados son públicos. La exportación se realiza desde el espacio autorizado.',style:TextStyle(fontSize:12,height:1.6)),
+    final d=data;
+    final colors=Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar:AppBar(
+        title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Gestión de sedimentos',maxLines:1,overflow:TextOverflow.ellipsis),
+          Text('UNAL Manizales · Observación de embalses',style:Theme.of(context).textTheme.labelSmall?.copyWith(color:colors.onSurfaceVariant)),
+        ]),
+        titleSpacing:16,
+        actions:[
+          if(widget.onTheme!=null)IconButton(tooltip:widget.dark?'Activar modo claro':'Activar modo oscuro',onPressed:widget.onTheme,icon:Icon(widget.dark?Icons.light_mode_outlined:Icons.dark_mode_outlined)),
+          if(widget.onAccessibility!=null)IconButton(tooltip:'Opciones de accesibilidad',onPressed:widget.onAccessibility,icon:const Icon(Icons.accessibility_new)),
+          IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh)),
+        ],
+      ),
+      body:SafeArea(child:d==null
+        ?Center(child:loading?const CircularProgressIndicator():Column(mainAxisSize:MainAxisSize.min,children:[
+          const Icon(Icons.satellite_alt_outlined,size:42),const SizedBox(height:12),
+          const Text('Resultados publicados no disponibles'),const SizedBox(height:8),
+          OutlinedButton.icon(onPressed:loading?null:refresh,icon:const Icon(Icons.refresh),label:const Text('Reintentar')),
+        ]))
+        :Column(children:[
+          _reservoirHeader(d),
+          Expanded(child:_tabContent(d)),
+        ]),
+      ),
+      bottomNavigationBar:d==null?null:NavigationBar(
+        selectedIndex:activeTab,
+        onDestinationSelected:(index)=>setState(()=>activeTab=index),
+        labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,
+        destinations:const[
+          NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'Inicio'),
+          NavigationDestination(icon:Icon(Icons.analytics_outlined),selectedIcon:Icon(Icons.analytics),label:'Indicadores'),
+          NavigationDestination(icon:Icon(Icons.show_chart),selectedIcon:Icon(Icons.insights),label:'Series'),
+          NavigationDestination(icon:Icon(Icons.map_outlined),selectedIcon:Icon(Icons.map),label:'Mapa'),
+          NavigationDestination(icon:Icon(Icons.more_horiz),selectedIcon:Icon(Icons.more),label:'Más'),
+        ],
+      ),
+    );
+  }
+  Widget _reservoirHeader(HermesReservoirData d){
+    final options=reservoirs.isEmpty
+      ?const[DropdownMenuItem<String>(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem<String>(value:'betania',child:Text('Betania · Huila'))]
+      :reservoirs.map((r)=>DropdownMenuItem<String>(value:r['id'] as String,child:Text('${r['nombre']} · ${r['region']}'))).toList();
+    return Container(
+      width:double.infinity,
+      padding:const EdgeInsets.fromLTRB(16,10,16,12),
+      decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerLow,border:Border(bottom:BorderSide(color:Theme.of(context).colorScheme.outlineVariant))),
+      child:Row(children:[
+        Icon(Icons.water_outlined,color:Theme.of(context).colorScheme.primary),
+        const SizedBox(width:10),
+        Expanded(child:DropdownButtonFormField<String>(
+          key:ValueKey('reservoir-$reservoir'),
+          initialValue:reservoir,
+          isExpanded:true,
+          decoration:const InputDecoration(labelText:'Embalse',isDense:true,contentPadding:EdgeInsets.symmetric(horizontal:12,vertical:10)),
+          items:options,
+          onChanged:loading?null:(v){if(v!=null&&v!=reservoir){setState((){reservoir=v;data=null;layerDate='';activeTab=0;});refresh();}},
+        )),
+        const SizedBox(width:8),
+        if(loading)const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)),
+      ]),
+    );
+  }
+  Widget _tabContent(HermesReservoirData d){
+    switch(activeTab){
+      case 1:return _indicatorsTab(d);
+      case 2:return _seriesTab(d);
+      case 3:return _mapTab(d);
+      case 4:return _moreTab(d);
+      default:return _homeTab(d);
+    }
+  }
+  Widget _page(List<Widget> children)=>ListView(padding:const EdgeInsets.fromLTRB(16,16,16,28),children:children);
+  Widget _sectionTitle(String title,String subtitle,{IconData? icon}){
+    return Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[
+      if(icon!=null)Padding(padding:const EdgeInsets.only(right:9),child:Icon(icon,size:21,color:Theme.of(context).colorScheme.primary)),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w700)),
+        if(subtitle.isNotEmpty)Text(subtitle,style:Theme.of(context).textTheme.bodySmall?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant)),
+      ])),
+    ]));
+  }
+  Widget _homeTab(HermesReservoirData d){
+    final name=d.summary['embalse']?['nombre'] as String? ?? reservoir;
+    final state=(d.summary['estado_general']??'Sin estado publicado').toString().replaceAll('_',' ');
+    return _page([
+      Card(
+        clipBehavior:Clip.antiAlias,
+        child:Container(
+          decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Theme.of(context).colorScheme.primaryContainer,Theme.of(context).colorScheme.surfaceContainerHighest])),
+          padding:const EdgeInsets.all(18),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[
+              const Icon(Icons.satellite_alt,size:18),const SizedBox(width:8),
+              Text('OBSERVACIÓN SATELITAL · HERMES API V1',style:Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing:1,fontWeight:FontWeight.w700)),
+            ]),
+            const SizedBox(height:14),
+            Text(name,style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w700)),
+            const SizedBox(height:5),
+            Text(state,style:Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height:10),
+            Text(d.summary['sintesis'] as String? ?? 'Consulta de resultados científicos publicados para este embalse.',style:Theme.of(context).textTheme.bodyMedium?.copyWith(height:1.5)),
+            const SizedBox(height:12),
+            Row(children:[
+              const Icon(Icons.schedule,size:14),const SizedBox(width:5),
+              Expanded(child:Text('Actualizado: ${d.generatedUtc} UTC',style:Theme.of(context).textTheme.labelSmall)),
+              const Icon(Icons.cloud_done_outlined,size:16),const SizedBox(width:4),
+              const Text('Fuente conectada',style:TextStyle(fontSize:11,fontWeight:FontWeight.w600)),
+            ]),
+          ]),
+        ),
+      ),
+      const SizedBox(height:18),
+      _qualityBanner(d),
+      const SizedBox(height:18),
+      _sectionTitle('Indicadores recientes','Valores publicados por la fuente',icon:Icons.monitor_heart_outlined),
+      if(d.indicators.isEmpty)const TechnicalNote('No hay indicadores publicados para esta consulta.')
+      else LayoutBuilder(builder:(context,constraints){
+        final width=(constraints.maxWidth-10)/2;
+        return Wrap(spacing:10,runSpacing:10,children:d.indicators.take(4).map((item)=>SizedBox(width:width,child:_metricTile(item))).toList());
+      }),
+      const SizedBox(height:20),
+      _sectionTitle('Alertas activas','Estado reportado por HERMES',icon:Icons.notifications_active_outlined),
+      if(d.activeAlerts.isEmpty)const Card(child:ListTile(leading:Icon(Icons.check_circle_outline),title:Text('Sin alertas activas publicadas'),subtitle:Text('No se encontraron alertas activas en la respuesta de la API.')))
+      else ...d.activeAlerts.take(3).map((a)=>Card(child:ListTile(leading:const Icon(Icons.warning_amber_rounded),title:Text((a['titulo']??a['nombre']??a['tipo']??'Alerta publicada').toString()),subtitle:Text((a['descripcion']??a['mensaje']??a['nivel']??'Consulte el detalle en Más.').toString()),isThreeLine:false))),
+      const SizedBox(height:12),
+      OutlinedButton.icon(onPressed:()=>setState(()=>activeTab=3),icon:const Icon(Icons.map_outlined),label:const Text('Explorar capas geográficas')),
+      const SizedBox(height:8),
+      Text('Los indicadores relativos no equivalen a concentraciones calibradas. Consulta la nota científica en Más.',style:Theme.of(context).textTheme.bodySmall?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant)),
+    ]);
+  }
+  Widget _metricTile(Map<String,dynamic> item){
+    final uncal=item['tipo_dato']=='estimado_no_calibrado';
+    return Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(item['nombre'] as String? ?? item['variable'] as String? ?? 'Indicador',maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight:FontWeight.w600)),
+      const SizedBox(height:9),
+      Text(value(item['valor']),style:mono.copyWith(fontSize:24,fontWeight:FontWeight.w700,color:Theme.of(context).colorScheme.primary)),
+      Text(item['unidad'] as String? ?? '',style:Theme.of(context).textTheme.labelSmall),
+      const SizedBox(height:8),
+      Text(date(item['fecha']),style:Theme.of(context).textTheme.labelSmall?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant)),
+      if(uncal)const Padding(padding:EdgeInsets.only(top:4),child:Text('Sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309),fontWeight:FontWeight.w600))),
     ])));
   }
+  Widget _indicatorsTab(HermesReservoirData d)=>_page([
+    _sectionTitle('Indicadores','Consulta valores, fecha, calidad y procedencia',icon:Icons.analytics_outlined),
+    if(d.indicators.isEmpty)const TechnicalNote('No hay indicadores publicados para este embalse.')
+    else ...d.indicators.map((item)=>_indicator(item,d)),
+    const SizedBox(height:16),
+    _sectionTitle('Pronóstico publicado','Rangos disponibles en la API',icon:Icons.insights),
+    _forecast(d),
+  ]);
+  Widget _seriesTab(HermesReservoirData d)=>_page([
+    _sectionTitle('Evolución temporal','Series mensuales y observaciones por escena',icon:Icons.show_chart),
+    _series(d),
+    const SizedBox(height:20),
+    _sectionTitle('Observaciones por escena','Registros individuales publicados',icon:Icons.calendar_month_outlined),
+    _sceneRecords(d),
+    const SizedBox(height:20),
+    _sectionTitle('Verificación del pronóstico','Bitácora y desempeño reportado',icon:Icons.fact_check_outlined),
+    _bitacora(d),
+  ]);
+  Widget _mapTab(HermesReservoirData d)=>_page([
+    _sectionTitle('Explorador geográfico','Capas satelitales y polígonos publicados',icon:Icons.map_outlined),
+    _map(d),
+    const SizedBox(height:16),
+    const TechnicalNote('Las capas se muestran tal como fueron publicadas por HERMES. La visualización no recalcula los indicadores ni reemplaza productos ausentes.'),
+  ]);
+  Widget _moreTab(HermesReservoirData d)=>_page([
+    _sectionTitle('Alertas e información técnica','Detalle de resultados y metadatos',icon:Icons.info_outline),
+    if(d.activeAlerts.isEmpty)const Card(child:ListTile(leading:Icon(Icons.check_circle_outline),title:Text('Sin alertas activas publicadas')))
+    else ...d.activeAlerts.map((a)=>Card(child:Padding(padding:const EdgeInsets.all(13),child:_allFields(a)))),
+    if(d.historicalAlerts.isNotEmpty)...[
+      const SizedBox(height:14),const Text('Historial de alertas',style:TextStyle(fontWeight:FontWeight.w700)),
+      ...d.historicalAlerts.map((a)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:_allFields(a)))),
+    ],
+    const SizedBox(height:18),_classifier(d),
+    const SizedBox(height:18),_forest(d),
+    const SizedBox(height:18),_polygonInventory(d),
+    const SizedBox(height:18),
+    const TechnicalNote('NDTI y NDCI son indicadores relativos sin calibrar; no representan concentraciones en mg/L ni NTU. NDWI apoya la delimitación del agua. SST se presenta como estimado sin calibrar. Los niveles de alerta se toman directamente de HERMES.'),
+    const SizedBox(height:14),
+    Text('Fuente: HERMES API v1 · Datos generados: ${d.generatedUtc} UTC. Las exportaciones se realizan desde el espacio autorizado.',style:Theme.of(context).textTheme.bodySmall),
+  ]);
   Widget _qualityBanner(HermesReservoirData d){
     final latest=_asStringMap(d.summary['ultima_escena']);
     final valid=_asStringMap(d.summary['ultima_escena_valida']);
@@ -83,18 +236,35 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   }
   Widget _indicator(Map<String,dynamic> item,HermesReservoirData d){
     final uncal=item['tipo_dato']=='estimado_no_calibrado';
-    final source=d.monthlyRecords.where((r)=>r['variable']==item['variable']&&r['fecha']==item['fecha']).map((r)=>r['fuente'] as String?).firstOrNull??d.monthlyRecords.where((r)=>r['variable']==item['variable']).map((r)=>r['fuente'] as String?).firstOrNull??'Fuente no detallada en el resumen';
-    return Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(item['nombre'] as String? ?? item['variable'] as String? ?? 'Indicador',style:const TextStyle(fontWeight:FontWeight.w600)),
-        const SizedBox(height:5),Text('${date(item['fecha'])} · ${item['calidad']??'sin calidad'} · Nivel: ${item['nivel']??'no_aplica'}',style:const TextStyle(fontSize:11)),
-        if(uncal)const Text('Estimado, sin calibrar',style:TextStyle(fontSize:11,color:Color(0xffb45309))),
-        Text('Fuente: $source',style:const TextStyle(fontSize:10,height:1.5)),
-        _allFields(item),
+    final source=d.monthlyRecords.where((r)=>r['variable']==item['variable']&&r['fecha']==item['fecha']).map((r)=>r['fuente'] as String?).firstOrNull
+      ??d.monthlyRecords.where((r)=>r['variable']==item['variable']).map((r)=>r['fuente'] as String?).firstOrNull
+      ??'Fuente no detallada en el resumen';
+    final colors=Theme.of(context).colorScheme;
+    return Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:Text(item['nombre'] as String? ?? item['variable'] as String? ?? 'Indicador',style:Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight:FontWeight.w700))),
+        if(uncal)const Chip(label:Text('Sin calibrar',style:TextStyle(fontSize:10)),visualDensity:VisualDensity.compact,padding:EdgeInsets.zero),
       ]),
-      const SizedBox(height:8),Align(alignment:Alignment.centerRight,child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(value(item['valor']),style:mono.copyWith(fontSize:19)),Text(item['unidad'] as String? ?? '',style:mono.copyWith(fontSize:10))])),
+      const SizedBox(height:8),
+      Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
+        Text(value(item['valor']),style:mono.copyWith(fontSize:27,fontWeight:FontWeight.w700,color:colors.primary)),
+        const SizedBox(width:7),
+        Padding(padding:const EdgeInsets.only(bottom:4),child:Text(item['unidad'] as String? ?? '',style:Theme.of(context).textTheme.bodySmall)),
+      ]),
+      const SizedBox(height:8),
+      Wrap(spacing:12,runSpacing:5,children:[
+        _meta(Icons.calendar_today_outlined,date(item['fecha'])),
+        _meta(Icons.verified_outlined,(item['calidad']??'sin calidad').toString().replaceAll('_',' ')),
+        _meta(Icons.flag_outlined,(item['nivel']??'no aplica').toString().replaceAll('_',' ')),
+      ]),
+      const SizedBox(height:8),
+      Text('Fuente: $source',style:Theme.of(context).textTheme.bodySmall?.copyWith(color:colors.onSurfaceVariant)),
     ])));
   }
+  Widget _meta(IconData icon,String label)=>Row(mainAxisSize:MainAxisSize.min,children:[
+    Icon(icon,size:13,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:4),
+    Text(label,style:Theme.of(context).textTheme.labelSmall),
+  ]);
   Widget _forecast(HermesReservoirData d){
     final forecast=_asStringMap(d.summary['pronostico']);
     final ranges=_asStringMap(forecast['rangos']);

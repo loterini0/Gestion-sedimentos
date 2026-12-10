@@ -171,7 +171,7 @@ export default function HermesTeamPanel({view,authorized,reservoir,onReservoir,o
     <article><span className="hx-label">Alertas activas</span><strong>{activeAlerts.length}</strong>{goto('hermes-alertas',activeAlerts.length?'Revisar alertas':'Ver histórico')}</article>
     <article><span className="hx-label">Pronóstico</span><strong>{monthLabel(forecast?.periodo)}</strong>{goto('hermes-pronostico','Ver rango esperado')}</article>
    </div>
-   <article className="hx-card"><div className="hx-card-head"><h3>Indicadores clave</h3>{goto('hermes-indicadores',`Ver los ${indicators.length} indicadores`)}</div>
+   <article className="hx-card"><div className="hx-card-head"><div><h3>Indicadores clave</h3><p className="hx-fine">Valores de la última escena válida. La síntesis de arriba y las series usan el valor mensual.</p></div>{goto('hermes-indicadores',`Ver los ${indicators.length} indicadores`)}</div>
     <div className="hx-key">{KEY_VARIABLES.map(id=>indicators.find(i=>i.variable===id)).filter((i):i is Indicator=>!!i).map(i=><div key={i.variable}><span className="hx-label">{nameOf(i.variable,i.nombre)}</span><strong>{fmt(i.valor,i.unidad)}<small>{unitLabel(i.unidad)}</small></strong><span className="hx-row"><LevelChip value={i.nivel}/><span className="hx-muted">{dayLabel(i.fecha)}</span></span></div>)}</div>
    </article>
    {q&&<article className="hx-card"><div className="hx-card-head"><h3>Calidad de la observación</h3><span className="hx-muted">Todo el periodo publicado</span></div>
@@ -184,14 +184,14 @@ export default function HermesTeamPanel({view,authorized,reservoir,onReservoir,o
 
   {bundle&&s&&view==='hermes-indicadores'&&<>
    <p className="hx-note">NDTI y NDCI son índices relativos sin calibrar: comparan meses de un mismo embalse, no expresan concentración. Los valores «Estimado, sin calibrar» usan coeficientes de literatura sin muestras de campo.</p>
-   {groupedIndicators.length?groupedIndicators.map(g=><section key={g.group} className="hx-group" aria-labelledby={'grp-'+g.group}><h3 id={'grp-'+g.group}>{GROUPS[g.group]}</h3><div className="hx-indicators">{g.items.map(i=>{const info=variables.get(i.variable);return <article key={i.variable} className="hx-indicator">
+   {groupedIndicators.length?<div className="hx-groups">{groupedIndicators.map(g=><section key={g.group} className="hx-group" style={{flex:g.items.length>=3?'1 1 100%':`${g.items.length} 1 ${g.items.length*250+(g.items.length-1)*12}px`}} aria-labelledby={'grp-'+g.group}><h3 id={'grp-'+g.group}>{GROUPS[g.group]}</h3><div className="hx-indicators">{g.items.map(i=>{const info=variables.get(i.variable);return <article key={i.variable} className="hx-indicator">
     <span className="hx-label">{nameOf(i.variable,i.nombre)}</span>
     <strong className="hx-value">{fmt(i.valor,i.unidad)}<small>{unitLabel(i.unidad)||'índice'}</small></strong>
     <span className="hx-row"><QualityChip value={i.calidad}/><LevelChip value={i.nivel}/><TypeChip value={i.tipo_dato}/></span>
     {info?.simple&&<p>{info.simple}</p>}
     <span className="hx-fine">{dayLabel(i.fecha)}{i.z_robusto!=null&&<> · z robusto {fmt(i.z_robusto)}</>}</span>
     <button type="button" className="hx-link" onClick={()=>{setVariable(i.variable);onNavigate('hermes-series');}}>Ver su serie <span aria-hidden="true">→</span></button>
-   </article>;})}</div></section>):<p className="hx-empty">HERMES no publicó indicadores para este embalse.</p>}
+   </article>;})}</div></section>)}</div>:<p className="hx-empty">HERMES no publicó indicadores para este embalse.</p>}
   </>}
 
   {bundle&&view==='hermes-series'&&<article className="hx-card">

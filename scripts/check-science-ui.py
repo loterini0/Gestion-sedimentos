@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     page.route('https://server.arcgisonline.com/**',lambda r:r.fulfill(status=200,content_type='image/png',body=PNG))
     page.route('https://{a,b,c,d}.basemaps.cartocdn.com/**',lambda r:r.fulfill(status=200,content_type='image/png',body=PNG))
     for rid in ['amani','betania']:
-        page.goto(ORIGIN+'/hermes?embalse='+rid+'&embed=1#panorama')
+        page.goto(ORIGIN+'/hermes?embalse='+rid+'&embed=1#mapa')
         expect(page.get_by_role('heading',name='Observación satelital de embalses')).to_be_visible()
         expect(page.locator('#layer option')).to_have_count(6)
         expect(page.locator('#layer-date option')).to_have_count(2)

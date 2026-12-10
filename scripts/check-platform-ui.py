@@ -90,7 +90,7 @@ with sync_playwright() as pw:
     frame.locator('#layer-opacity').fill('0.5')
     frame.locator('#layer-date').select_option('2026-11')
     expect(frame.locator('#layer-legend')).to_be_visible()
-    expect(frame.locator('#layer-status')).to_contain_text('Fuente HERMES')
+    expect(frame.locator('#layer-status')).to_contain_text('Capa publicada por HERMES')
     expect(frame.locator('#download-polygon')).to_be_visible()
     expect(frame.locator('#download-polygon')).to_have_attribute('href',re.compile('/poligono/2026-11\\.geojson'))
     expect(frame.locator('body')).not_to_contain_text('Datos de demostración')

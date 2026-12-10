@@ -21,14 +21,15 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
   return async(request:Request):Promise<Response>=>{
     const url=new URL(request.url);
     if(url.pathname.startsWith('/api/public/v1/hermes/'))return hermesPublicApi(request);
-    if(url.pathname==='/hermes'){if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});return new Response(request.method==='HEAD'?null:hermesDashboardHtml(),{status:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});}
+    if(url.pathname==='/hermes'){if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});return new Response(null,{status:302,headers:{Location:'/explorar'+url.search,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
     if(url.pathname.startsWith('/api/public/v1/'))return publicSampleApi(request);
     if(url.pathname.startsWith('/api/v1/procesamiento/')||url.pathname.startsWith('/api/v1/admin/entregas'))return science?science(request):new Response(JSON.stringify({error:'Recepción de productos no configurada.'}),{status:503,headers:{...privateHeaders,'Content-Type':'application/json'}});
     if(url.pathname.startsWith('/api/v1/'))return api(request);
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});
-    if(url.pathname==='/'||url.pathname==='/explorar'){
+    if(url.pathname==='/'||url.pathname==='/explorar'||url.pathname==='/catalogo'||url.pathname==='/muestra'){
       const id=url.searchParams.get('embalse');
-      return new Response(request.method==='HEAD'?null:url.pathname==='/'?publicHomeHtml():id?publicSampleHtml(id):publicCatalogHtml(),{status:url.pathname==='/explorar'&&id&&!reservoirSample(id)?404:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
+      const html=url.pathname==='/'?publicHomeHtml():url.pathname==='/catalogo'?publicCatalogHtml():url.pathname==='/muestra'?publicSampleHtml(id??'amani'):hermesDashboardHtml();
+      return new Response(request.method==='HEAD'?null:html,{status:url.pathname==='/muestra'&&id&&!reservoirSample(id)?404:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
     }
     if(url.pathname==='/login')return new Response(request.method==='HEAD'?null:loginHtml(deps.configured,safeConsultationSearch(url.search,dates,ids)),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8'}});
     // Only the exact, licensed font assets needed by the public login are public.

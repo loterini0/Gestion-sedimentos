@@ -36,8 +36,10 @@ function setupMap(){
   ?L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Fondo: Esri, Maxar, Earthstar Geographics'})
   :L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap · © CARTO'});
  base.addTo(map);
- const extent=summary.embalse.limites;
- if(extent&&extent.length===2){const bounds=[[extent[0][0],extent[0][1]],[extent[1][0],extent[1][1]]];map.fitBounds(bounds)}
+ const extent=Array.isArray(summary.embalse.limites)&&summary.embalse.limites.length===2?summary.embalse.limites:layers.find(x=>Array.isArray(x.limites)&&x.limites.length===2)?.limites;
+ const center=summary.embalse.presa;
+ // Leaflet needs a view before vector layers are added; HERMES does not always publish embalse.limites.
+ if(extent){map.fitBounds([[extent[0][0],extent[0][1]],[extent[1][0],extent[1][1]]])}else if(Array.isArray(center)&&center.length===2){map.setView(center,12)}else{map.setView([4.6,-74.1],6)}
  if(showDomain&&domain)boundaryLayer=L.geoJSON(domain,{style:{color:'#fff',weight:1.7,dashArray:'4 4',fill:false}}).addTo(map);
  if(showWatershed&&watershed)watershedLayer=L.geoJSON(watershed,{style:{color:'#f2a600',weight:2,fill:false}}).addTo(map);
  const dam=summary.embalse.presa;

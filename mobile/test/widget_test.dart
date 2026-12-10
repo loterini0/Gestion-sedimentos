@@ -40,12 +40,13 @@ void main(){
     await tester.scrollUntilVisible(find.text('Capas geográficas'),400,scrollable:find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.text('Capas geográficas'),findsOneWidget);
-    expect(find.textContaining('ndti mediana'),findsOneWidget);
+    expect(find.textContaining('Indicador relativo, sin calibrar'),findsOneWidget);
     final layer=find.byKey(const ValueKey('layer-ndti'));
+    final field=tester.widget<DropdownButtonFormField<String>>(layer);
+    expect(field.items.map((item)=>item.value).toSet(),containsAll(['rgb','ndwi','ndti','ndci','sst','rf']));
     await tester.ensureVisible(layer);
     await tester.tap(layer);
     await tester.pumpAndSettle();
-    for(final type in ['rgb','ndwi','ndti','ndci','sst','rf'])expect(find.text(type.toUpperCase()),findsAtLeastNWidgets(1));
     await tester.tap(find.text('NDWI').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('layer-ndwi')),findsOneWidget);

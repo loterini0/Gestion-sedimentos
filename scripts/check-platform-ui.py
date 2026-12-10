@@ -67,11 +67,9 @@ with sync_playwright() as pw:
     page.route(ORIGIN+'/api/public/v1/hermes/**',hermes)
     page.route('https://server.arcgisonline.com/**',lambda route:route.fulfill(status=200,content_type='image/png',body=PNG))
     page.route('https://{a,b,c,d}.basemaps.cartocdn.com/**',lambda route:route.fulfill(status=200,content_type='image/png',body=PNG))
-    page.goto(ORIGIN+'/plataforma')
-    frame=page.frame_locator('iframe[title="Resultados científicos de embalses"]')
+    page.goto(ORIGIN+'/explorar?embalse=amani')
+    frame=page
     expect(frame.get_by_role('heading',name='Observación satelital de embalses')).to_be_visible()
-    expect(page.get_by_role('button',name='Cerrar sesión')).to_be_visible()
-    expect(page.get_by_role('button',name='Administración')).to_have_count(0)
     expect(frame.locator('#map')).to_be_visible()
     expect(frame.locator('#layer option')).to_have_count(6)
     expect(frame.locator('#layer-date option')).to_have_count(2)

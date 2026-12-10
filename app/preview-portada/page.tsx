@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { ArrowRight, Database, Eye, Layers3, MapPinned, ShieldCheck, Waves } from 'lucide-react';
-import AccessibilityPanel from '../../../components/j3/AccessibilityPanel';
-import AppearanceControl from '../../../components/j3/AppearanceControl';
+import AccessibilityPanel from '../../components/j3/AccessibilityPanel';
+import AppearanceControl from '../../components/j3/AppearanceControl';
 import './preview.css';
 
 const reservoirs = [

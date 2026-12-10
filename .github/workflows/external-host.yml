@@ -31,7 +31,7 @@ jobs:
       - name: Iniciar el Worker real para revisión local
         id: preview
         run: |
-          npx wrangler dev --local --config deploy/cloudflare/wrangler.jsonc --ip 127.0.0.1 --port 4173 &
+          npx --yes wrangler@4.172.1 dev --local --config deploy/cloudflare/wrangler.jsonc --ip 127.0.0.1 --port 4173 &
           for i in $(seq 1 45); do
             curl -fsS http://127.0.0.1:4173/ >/dev/null 2>&1 &&
             curl -fsS http://127.0.0.1:4173/hermes >/dev/null 2>&1 && break

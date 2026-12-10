@@ -99,7 +99,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     if(ranges.isEmpty)return const Text('No hay rangos de pronóstico publicados.');
     return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('Periodo: ${forecast['periodo']??'sin fecha'} · ${forecast['n_referencia']??'—'} observaciones de referencia',style:const TextStyle(fontSize:12)),
-      const SizedBox(height:8),for(final entry in ranges.entries)Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Row(children:[Expanded(child:Text(entry.key.replaceAll('_',' '))),Text('${value((entry.value as List)[0])} – ${value((entry.value as List)[1])}',style:mono.copyWith(fontSize:12))])),
+      const SizedBox(height:8),for(final entry in ranges.entries)Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(entry.key.replaceAll('_',' ')),Text('${value((entry.value as List)[0])} – ${value((entry.value as List)[1])}',style:mono.copyWith(fontSize:12))])),
       const Text('Rangos publicados por HERMES. No son una predicción física ni una garantía.',style:TextStyle(fontSize:11,height:1.5)),
     ])));
   }
@@ -129,7 +129,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Cuenca y cobertura forestal',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
       Text('Pérdida acumulada reportada: ${value(total)} ha · ${d.forest['fuente_perdida']??'Fuente no informada'}',style:const TextStyle(fontSize:11,height:1.5)),
-      for(final row in rows.reversed.take(4))Text('${row['anio']}: ${value(row['ha'])} ha',style:mono.copyWith(fontSize:11)),
+      for(final row in rows.reversed)Text('${row['anio']}: ${value(row['ha'])} ha',style:mono.copyWith(fontSize:11)),
     ]);
   }
   Widget _polygonInventory(HermesReservoirData d){
@@ -149,7 +149,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       if(vars.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('scene-variable-$sceneVariable'),initialValue:sceneVariable,isExpanded:true,decoration:const InputDecoration(labelText:'Variable de escena'),items:vars.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>sceneVariable=v);}),
       if(rows.isEmpty)const Text('No hay observaciones individuales disponibles para esta variable.'),
       for(final row in rows)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['calidad'] as String? ?? '',style:const TextStyle(fontSize:10))]),
+        Wrap(spacing:10,runSpacing:4,children:[Text(date(row['fecha']),style:const TextStyle(fontSize:12)),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),Text(row['calidad'] as String? ?? '',style:const TextStyle(fontSize:10))]),
         if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),
         Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4)),
       ])),
@@ -168,7 +168,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         SizedBox(height:220,child:CustomPaint(size:const Size(double.infinity,220),painter:_HermesChart(records,colors.primary,colors.outlineVariant))),
         const Text('Los meses no válidos se excluyen; los parciales se muestran con marcador hueco. No se interpolan los vacíos.',style:TextStyle(fontSize:11,height:1.5)),
       ]))),
-      const SizedBox(height:8),for(final row in rows.reversed)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),const SizedBox(width:8),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4))])),
+      const SizedBox(height:8),for(final row in rows.reversed)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Wrap(spacing:10,runSpacing:4,children:[Text(date(row['fecha']),style:const TextStyle(fontSize:12)),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4))])),
     ]);
   }
   List<MapRing> _safeRings(Map<String,dynamic> geo){try{return parseBoundary(geo);}catch(_){return const [];}}

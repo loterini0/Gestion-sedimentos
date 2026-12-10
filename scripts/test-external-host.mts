@@ -102,16 +102,19 @@ test('public charts include only curated synthetic observations and redact all n
  const sample=JSON.parse(match[1]);assert.equal(sample.rows.length,20);assert.ok(sample.rows.every((r:{tipo_dato:string})=>r.tipo_dato==='demo'));assert.ok(sample.rows.every((r:{calidad:string;valor:unknown})=>r.calidad==='valido'||r.valor===null));assert.ok(!html.includes('/api/v1/'));assert.ok(!html.includes('/j2-data/'));assert.match(html,/La imagen de referencia conserva su propia fecha/);
 });
 test('public home loads its photographic reference without shipping the map library or private application bundle',async()=>{
- const html=await(await setup(null).handler(req('/'))).text();assert.match(html,/src="\/muestra\/amani-rgb.jpg"/);assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Explorar sin cuenta/);assert.match(html,/series sintéticas/);
+ const html=await(await setup(null).handler(req('/'))).text();assert.match(html,/src="\/muestra\/amani-rgb.jpg"/);assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Ver datos reales/);assert.match(html,/datos publicados de Amaní y Betania/);
 });
 test('public outline follows the curated source geometry and geographic image extent',async()=>{
  const outline=JSON.parse(await readFile(new URL('../lib/platform/public-outline.json',import.meta.url),'utf8'));
  const original=await readFile(new URL('../public/j2-data/amani_boundary.geojson',import.meta.url));assert.equal(outline.source_sha256,createHash('sha256').update(original).digest('hex'));assert.equal(outline.viewBox,'0 0 1100 1841');assert.ok(outline.path.startsWith('M'));assert.ok(!outline.path.includes('NaN'));
 });
 
-test('public catalog is the entry point and unknown reservoir IDs never fall back to Amaní',async()=>{
- const app=setup(null,false),catalog=await(await app.handler(req('/explorar'))).text();assert.match(catalog,/<h1>Explorar embalses<\/h1>/);assert.match(catalog,/Buscar embalse/);assert.ok(!catalog.includes('id="sample-data"'));assert.match(catalog,/embalse=amani/);
- const response=await app.handler(req('/explorar?embalse=unpublished'));assert.equal(response.status,404);const html=await response.text();assert.ok(!html.includes('id="sample-data"'));assert.ok(!html.includes('id="sample-map"'));assert.equal(reservoirSample('unpublished'),null);
+test('public live visor uses real HERMES API resources and catalog remains separate',async()=>{
+ const app=setup(null,false),visor=await(await app.handler(req('/explorar?embalse=betania'))).text();
+ assert.match(visor,/id="reservoir"/);assert.match(visor,/API='\/api\/public\/v1\/hermes\/'/);assert.match(visor,/serie_mensual\.json/);assert.match(visor,/capas\.json/);assert.match(visor,/bitacora\.json/);assert.doesNotMatch(visor,/id="sample-data"/);assert.doesNotMatch(visor,/Resultados HERMES/);
+ const catalog=await(await app.handler(req('/catalogo'))).text();assert.match(catalog,/<h1>Explorar embalses<\/h1>/);assert.match(catalog,/Buscar embalse/);
+ const sample=await(await app.handler(req('/muestra?embalse=unpublished')));assert.equal(sample.status,404);assert.equal(reservoirSample('unpublished'),null);
+ const legacy=await app.handler(req('/hermes?embalse=betania'));assert.equal(legacy.status,302);assert.equal(legacy.headers.get('location'),'/explorar?embalse=betania');
  const fixture={...PUBLIC_RESERVOIRS[0],id:'test_second',name:'Test-only B',image:{...PUBLIC_RESERVOIRS[0].image,url:'/fixture-second.jpg'}};assert.equal(reservoirSample('test_second',[PUBLIC_RESERVOIRS[0],fixture])?.image.url,'/fixture-second.jpg');
 });
 test('private workspace accepts any granted catalog reservoir but isolates original assets by owner',async()=>{

@@ -42,8 +42,8 @@ void main(){
     expect(find.text('Capas geográficas'),findsOneWidget);
     expect(find.textContaining('Indicador relativo, sin calibrar'),findsOneWidget);
     final layer=find.byKey(const ValueKey('layer-ndti'));
-    final field=tester.widget<DropdownButtonFormField<String>>(layer);
-    expect(field.items.map((item)=>item.value).toSet(),containsAll(['rgb','ndwi','ndti','ndci','sst','rf']));
+    final dropdown=tester.widget<DropdownButton<String>>(find.descendant(of:layer,matching:find.byType(DropdownButton<String>)));
+    expect(dropdown.items!.map((item)=>item.value).toSet(),containsAll(['rgb','ndwi','ndti','ndci','sst','rf']));
     await tester.ensureVisible(layer);
     await tester.tap(layer);
     await tester.pumpAndSettle();

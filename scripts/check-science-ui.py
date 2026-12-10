@@ -11,7 +11,7 @@ BOUNDS={'amani':[[5.419177,-74.956124],[5.573232,-74.886053]],'betania':[[2.4990
 def data(path):
     rid='betania' if '/betania/' in path else 'amani'
     reservoir={'id':rid,'nombre':'Amaní' if rid=='amani' else 'Betania','region':'Caldas' if rid=='amani' else 'Huila','presa':[5.56056,-74.88667] if rid=='amani' else None,'limites':BOUNDS[rid],'area_referencia_km2':12.2 if rid=='amani' else None}
-    if path.endswith('/catalogo'):return {'embalses':[reservoir],'variables':[]}
+    if path.endswith('/catalogo'):return {'embalses':[{'id':'amani','nombre':'Amaní','region':'Caldas','presa':[5.56056,-74.88667],'limites':BOUNDS['amani']},{'id':'betania','nombre':'Betania','region':'Huila','presa':None,'limites':BOUNDS['betania']}],'variables':[]}
     if path.endswith('/estado'):return {'exito':True}
     if path.endswith('/resumen.json'):return {'embalse':reservoir,'generado_utc':'2026-12-09T12:03:05Z','estado_general':'normal','sintesis':'Resumen publicado','ultima_escena':{'fecha':'2026-12-08','calidad':'no_valido','cobertura_pct':0},'ultima_escena_valida':{'fecha':'2026-11-13'},'indicadores':[],'pronostico':{}}
     if path.endswith('/serie_mensual.json') or path.endswith('/serie_escena.json'):return {'registros':[]}
@@ -42,10 +42,10 @@ with sync_playwright() as pw:
     page.route(ORIGIN+'/api/public/v1/hermes/**',handler)
     page.route('https://server.arcgisonline.com/**',lambda r:r.fulfill(status=200,content_type='image/png',body=PNG))
     page.route('https://{a,b,c,d}.basemaps.cartocdn.com/**',lambda r:r.fulfill(status=200,content_type='image/png',body=PNG))
-    # Solo Amaní está habilitado: una URL antigua con otro embalse vuelve a Amaní.
+    # Amaní y Betania están habilitados: cada URL abre su embalse.
     for rid in ['amani','betania']:
         page.goto(ORIGIN+'/hermes?embalse='+rid+'&embed=1#mapa')
-        expect(page.locator('#reservoir')).to_have_value('amani')
+        expect(page.locator('#reservoir')).to_have_value(rid)
         expect(page.get_by_role('heading',name='Observación satelital de embalses')).to_be_visible()
         expect(page.locator('#layer option')).to_have_count(6)
         expect(page.locator('#layer-date option')).to_have_count(2)
@@ -59,6 +59,6 @@ with sync_playwright() as pw:
         expect(page.locator('#map-base')).to_have_value('sat')
         page.screenshot(path=f'ui-checks/hermes-{rid}-solicitado-capas.png',full_page=True)
     assert polygon_requests and all('/poligono/2026-11.geojson' in p for p in polygon_requests),polygon_requests
-    assert all('/amani/' in p for p in polygon_requests),polygon_requests
+    assert any('/amani/' in p for p in polygon_requests) and any('/betania/' in p for p in polygon_requests),polygon_requests
     assert not failures,failures
     browser.close()

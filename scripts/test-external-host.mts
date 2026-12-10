@@ -109,7 +109,7 @@ test('public charts include only curated synthetic observations and redact all n
  const sample=JSON.parse(match[1]);assert.equal(sample.rows.length,20);assert.ok(sample.rows.every((r:{tipo_dato:string})=>r.tipo_dato==='demo'));assert.ok(sample.rows.every((r:{calidad:string;valor:unknown})=>r.calidad==='valido'||r.valor===null));assert.ok(!html.includes('/api/v1/'));assert.ok(!html.includes('/j2-data/'));assert.match(html,/La imagen de referencia conserva su propia fecha/);
 });
 test('public home loads its photographic reference without shipping the map library or private application bundle',async()=>{
- const html=await(await setup(null).handler(req('/'))).text();assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Abrir el visor de datos/);assert.match(html,/datos publicados del embalse Amaní/);assert.doesNotMatch(html,/betania/i);
+ const html=await(await setup(null).handler(req('/'))).text();assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Abrir el visor de datos/);assert.match(html,/datos publicados de los embalses Amaní y Betania/);assert.match(html,/data-live="betania"/);
  assert.match(html,/data-live="amani"/);
  for(const section of ['resumen','series','mapa','alertas','bitacora','cuenca'])assert.match(html,new RegExp('href="/explorar#'+section+'"'));
  assert.match(html,/id="equipo"/);assert.match(html,/href="\/login"/);assert.ok(!html.includes('↗'),'internal links use a plain arrow');
@@ -159,9 +159,9 @@ test('public mobile catalog and package reveal only the published sample, withou
   assert.equal(publicSampleApi(new Request('https://example.test/api/public/v1/perfiles')).status,404);
 });
 
-test('public explorer offers only Amaní and separates explorer and authenticated modes',async()=>{
+test('public explorer offers Amaní and Betania and separates explorer and authenticated modes',async()=>{
  const html=await(await setup(null).handler(req('/explorar'))).text();
- assert.doesNotMatch(html,/betania/i);
+ assert.match(html,/<option value="betania">/);
  assert.match(html,/<option value="amani">/);
  assert.match(html,/id="mode-banner"/);
  assert.match(html,/id="overview-map"/);
@@ -177,4 +177,13 @@ test('public session probe answers 200 without exposing identity',async()=>{
  assert.equal(response.status,200);
  assert.deepEqual(await response.json(),{autenticado:false});
  assert.match(response.headers.get('Cache-Control')??'',/no-store/);
+});
+
+test('with a team session, public pages link to the team space instead of the login',async()=>{
+ const app=setup(null);
+ const anon=await(await app.handler(req('/'))).text();assert.match(anon,/href="\/login"/);assert.match(anon,/data-live="betania"/);
+ const res=await app.handler(req('/',{headers:{cookie:'sedimentos_session=abc.def-ghi'}}));const html=await res.text();
+ assert.ok(!html.includes('href="/login"'));assert.match(html,/href="\/plataforma"/);assert.match(html,/Ir a mi espacio/);
+ assert.equal(res.headers.get('cache-control'),'private, no-cache');assert.equal(res.headers.get('vary'),'Cookie');
+ const login=await(await app.handler(req('/login'))).text();assert.ok(!login.includes('aria-current="page">Acceso del equipo'));
 });

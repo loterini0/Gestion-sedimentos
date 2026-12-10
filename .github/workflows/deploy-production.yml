@@ -62,10 +62,10 @@ jobs:
           for path in / /hermes /api/public/v1/hermes/catalogo /api/public/v1/hermes/estado; do
             curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL$path" -o /dev/null
           done
-          # Política del proyecto: solo Amaní está habilitado; Betania debe responder 404.
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/api/public/v1/hermes/betania/resumen.json")
+          # Política del proyecto: Amaní y Betania habilitados; cualquier otro embalse responde 404.
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/api/public/v1/hermes/otro/resumen.json")
           test "$code" = "404"
-          for reservoir in amani; do
+          for reservoir in amani betania; do
             curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/api/public/v1/hermes/$reservoir/resumen.json" -o "/tmp/$reservoir-resumen.json"
             curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/api/public/v1/hermes/$reservoir/capas.json" -o "/tmp/$reservoir-capas.json"
             curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/api/public/v1/hermes/$reservoir/poligonos.json" -o "/tmp/$reservoir-poligonos.json"
@@ -74,7 +74,7 @@ jobs:
           import { readFile } from 'node:fs/promises';
           const base = process.env.BASE_URL;
           const expected = ['rgb', 'ndwi', 'ndti', 'ndci', 'sst', 'rf'];
-          for (const reservoir of ['amani']) {
+          for (const reservoir of ['amani', 'betania']) {
             const summary = JSON.parse(await readFile(`/tmp/${reservoir}-resumen.json`, 'utf8'));
             if (!summary || typeof summary !== 'object' || !summary.embalse) throw new Error(`Resumen inválido: ${reservoir}`);
             const manifest = JSON.parse(await readFile(`/tmp/${reservoir}-capas.json`, 'utf8'));

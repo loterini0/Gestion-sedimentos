@@ -43,7 +43,7 @@ La acción **Publicación de producción Cloudflare** repite las pruebas de cont
 
 1. La portada y `/hermes`.
 2. El catálogo y estado de la API pública.
-3. El resumen de Amaní (Betania y cualquier otro embalse no habilitado responden 404).
+3. Los resúmenes de Amaní y Betania (cualquier otro embalse no habilitado responde 404).
 4. La disponibilidad de los seis tipos PNG por embalse: RGB, NDWI, NDTI, NDCI, SST y RF.
 5. El índice de polígonos y al menos un GeoJSON mensual válido cuando exista.
 
@@ -62,7 +62,7 @@ Después de publicar, comprobar manualmente:
 - `/` abre la portada.
 - `/hermes` muestra el explorador de resultados publicados.
 - `/plataforma` solicita autenticación cuando no existe sesión.
-- `/api/public/v1/hermes/amani/resumen.json` responde con JSON y `/api/public/v1/hermes/betania/resumen.json` responde 404.
+- `/api/public/v1/hermes/amani/resumen.json` y `/api/public/v1/hermes/betania/resumen.json` responden con JSON; `/api/public/v1/hermes/otro/resumen.json` responde 404.
 - En el mapa se puede cambiar entre las seis capas y los meses publicados, y activar/desactivar los contornos disponibles.
 
 ## Variables privadas y permisos

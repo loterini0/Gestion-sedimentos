@@ -88,13 +88,13 @@ class HermesClient {
   Future<Map<String, dynamic>> status() => _json('/api/public/v1/hermes/estado');
   Future<Map<String, dynamic>> catalog() => _json('/api/public/v1/hermes/catalogo');
   Future<Map<String,dynamic>> polygon(String id,String period) {
-    if (!const {'amani'}.contains(id) || !RegExp(r'^\d{4}-\d{2}$').hasMatch(period)) {
+    if (!const {'amani', 'betania'}.contains(id) || !RegExp(r'^\d{4}-\d{2}$').hasMatch(period)) {
       throw const FormatException('Periodo de polígono no válido.');
     }
     return _json('/api/public/v1/hermes/'+id+'/poligono/'+period+'.geojson');
   }
   Future<HermesReservoirData> reservoir(String id) async {
-    if (!const {'amani'}.contains(id)) throw const FormatException('Embalse HERMES no reconocido.');
+    if (!const {'amani', 'betania'}.contains(id)) throw const FormatException('Embalse HERMES no reconocido.');
     final values = await Future.wait([_json('/api/public/v1/hermes/' + id + '/resumen.json'), _json('/api/public/v1/hermes/' + id + '/serie_mensual.json').catchError((_) => <String,dynamic>{'registros': <dynamic>[]}), _json('/api/public/v1/hermes/' + id + '/alertas.json').catchError((_) => <String,dynamic>{'activas': <dynamic>[], 'historico': <dynamic>[]}), _json('/api/public/v1/hermes/' + id + '/capas.json').catchError((_) => <String,dynamic>{'capas': <dynamic>[]})]);
     Future<Map<String,dynamic>> optional(String name) async { try { return await _json('/api/public/v1/hermes/' + id + '/' + name); } catch (_) { return <String,dynamic>{}; } }
     final extra = await Future.wait([optional('serie_escena.json'), optional('bitacora.json'), optional('clasificador.json'), optional('cuenca_bosque.json'), optional('dominio.geojson'), optional('cuenca.geojson'), optional('poligonos.json')]);

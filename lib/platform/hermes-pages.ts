@@ -217,7 +217,7 @@ const requestedReservoir=query.get('embalse');
 if(query.get('embed')==='1'){document.body.classList.add('embed');if(query.get('seccion')==='1')document.body.classList.add('embed-section')}
 const TABS=['resumen','series','mapa','alertas','bitacora','cuenca'];
 const HASH_ALIAS={panorama:'resumen',capas:'mapa',serie:'series',pronostico:'bitacora',bosque:'cuenca',clasificador:'cuenca'};
-const ENABLED=['amani'];
+const ENABLED=['amani','betania'];
 let reservoir=ENABLED.includes(requestedReservoir)?requestedReservoir:'amani';
 let authed=false,overview=null,overviewLayers=[];
 const PUBLIC_VARS=['ndti_mediana','area_agua','ndci_mediana','lluvia_cuenca_7d'];
@@ -383,7 +383,7 @@ $('map-base').addEventListener('change',e=>{mapBase=e.target.value;if(map)setupM
 $('layer-opacity').addEventListener('input',e=>{layerOpacity=Number(e.target.value);overlay?.setOpacity(layerOpacity);$('opacity-value').textContent=Math.round(layerOpacity*100)+' %'});
 function applyMode(){document.body.dataset.mode=authed?'auth':'public';const b=$('mode-banner');b.innerHTML=authed
  ?'<span class="h-mode-badge h-mode-auth">Modo autenticado</span><span>Vista completa: todas las variables, detalle por escena, pronóstico, bitácora, clasificador, descargas y trazabilidad de modelos.</span><a href="/plataforma">Abrir el espacio del equipo</a>'
- :'<span class="h-mode-badge">Modo explorador</span><span>Información general publicada para Amaní. Inicie sesión para ver todas las variables, el pronóstico, la bitácora, el clasificador y las descargas.</span><a href="/login">Iniciar sesión</a>';
+ :'<span class="h-mode-badge">Modo explorador</span><span>Información general publicada para Amaní y Betania. Inicie sesión para ver todas las variables, el pronóstico, la bitácora, el clasificador y las descargas.</span><a href="/login">Iniciar sesión</a>';
  if(summary){populateVariables();renderSeries()}}
 function selectReservoir(id){if(!ENABLED.includes(id))return;if(id!==reservoir){loadReservoir(id)}else{$('reservoir').value=id;highlightOverview();$('overview-note').textContent='Embalse '+(summary?.embalse?.nombre||id)+' seleccionado. Los filtros y las pestañas muestran sus datos.'}}
 function highlightOverview(){overviewLayers.forEach(([id,l])=>{if(l.setStyle&&!l.getRadius)l.setStyle(id===reservoir?{weight:3,fillOpacity:.28,color:'#00e5ff'}:{weight:2,fillOpacity:.15,color:'#9fdcff'})});document.querySelectorAll('#overview-list button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pick===reservoir)))}
@@ -410,8 +410,8 @@ const tab = (id: string, label: string, extra = '') => `<button type="button" ro
 const cardHead = (title: string, text = '', titleId = '') => `<div class="h-card-head"><div><h2${titleId ? ` id="${titleId}"` : ''}>${title}</h2>${text ? `<p>${text}</p>` : ''}</div></div>`;
 
 const body = `<div class="h-page">
-<header class="h-head"><div><p class="u-kicker">Datos publicados · Observación satelital</p><h1>Observación satelital de embalses</h1><p class="h-lead">Indicadores, series históricas, capas geográficas y alertas publicadas por HERMES para el embalse Amaní (Central Miel I), con su procedencia y calidad original.</p></div>
-<form class="h-filters" aria-label="Filtros de consulta" onsubmit="return false"><label class="h-field">Embalse<select id="reservoir"><option value="amani">Amaní · Caldas</option></select></label><label class="h-field">Año<select id="year"><option value="todos">Todos los años</option></select></label></form></header>
+<header class="h-head"><div><p class="u-kicker">Datos publicados · Observación satelital</p><h1>Observación satelital de embalses</h1><p class="h-lead">Indicadores, series históricas, capas geográficas y alertas publicadas por HERMES para los embalses Amaní (Central Miel I) y Betania, con su procedencia y calidad original.</p></div>
+<form class="h-filters" aria-label="Filtros de consulta" onsubmit="return false"><label class="h-field">Embalse<select id="reservoir"><option value="amani">Amaní · Caldas</option><option value="betania">Betania · Huila</option></select></label><label class="h-field">Año<select id="year"><option value="todos">Todos los años</option></select></label></form></header>
 <div class="h-mode" id="mode-banner" role="region" aria-label="Modo de consulta"></div>
 <p id="notice" class="h-notice" role="status">Consultando resultados publicados…</p>
 <div class="h-skel" aria-hidden="true"><div class="h-sk h-sk-hero"></div><div class="h-sk-row"><div class="h-sk"></div><div class="h-sk"></div><div class="h-sk"></div><div class="h-sk"></div></div><div class="h-sk h-sk-block"></div></div>

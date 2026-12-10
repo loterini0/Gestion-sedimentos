@@ -4,7 +4,7 @@ Cliente Android nativo de **Gestión de sedimentos en embalses**. La versión de
 
 ## Consulta científica
 
-- Catálogo de embalses Amaní y Betania.
+- Catálogo de embalses: solo Amaní está habilitado.
 - Visor nativo con seis capas: RGB, NDWI, NDTI, NDCI, SST estimado y clasificador RF.
 - Selector de mes y capa, mapa base satelital Esri o mapa claro, opacidad y controles para contorno de agua, dominio JRC, cuenca y marcador de presa cuando están disponibles.
 - Leyendas y metadatos tomados del manifiesto publicado.

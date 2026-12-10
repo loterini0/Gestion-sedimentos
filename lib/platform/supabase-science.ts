@@ -1,3 +1,4 @@
+import { onlyEnabled } from './reservoir-policy.ts';
 import { ApiError } from './api.ts';
 import type { Principal } from './access.ts';
 import type { PlatformConfig } from './supabase.ts';
@@ -58,7 +59,7 @@ export function supabaseScience(config:PlatformConfig,transport:typeof fetch=fet
     return response;
   }
   return {
-    catalog:async(grants)=>{const filter=ids(grants);if(!filter)return[];const rows=await call<{id:string;nombre:string;region:string}[]>(`/rest/v1/platform_reservoirs?id=in.${filter}&select=id,nombre,region&order=nombre.asc&limit=500`);return rows.map(r=>({id:r.id,name:r.nombre,region:r.region}));},
+    catalog:async(grants)=>{const filter=ids(grants);if(!filter)return[];const rows=await call<{id:string;nombre:string;region:string}[]>(`/rest/v1/platform_reservoirs?id=in.${filter}&select=id,nombre,region&order=nombre.asc&limit=500`);return onlyEnabled(rows.map(r=>({id:r.id,name:r.nombre,region:r.region})));},
     list:async(actor,admin,page,reservoir)=>{
       const filter=ids(reservoir?[reservoir]:actor.reservoirs);if(!filter)return[];
       return call<DeliverySummary[]>(`/rest/v1/platform_deliveries?embalse=in.${filter}&select=${summary}${admin?'':'&estado=eq.activo'}&order=periodo.desc,created_at.desc&limit=${admin?20:240}&offset=${admin?page*20:0}`);

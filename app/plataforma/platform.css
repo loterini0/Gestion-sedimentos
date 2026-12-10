@@ -254,3 +254,20 @@
 .p-observed{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1}.p-observed iframe{display:block;width:100%;height:calc(100svh - 190px);min-height:820px;border:1px solid var(--p-line);border-radius:7px;background:var(--p-surface)}
 @media(max-width:960px){.p-observed iframe{height:calc(100svh - 230px);min-height:780px}}
 @media(max-width:620px){.p-observed iframe{height:calc(100svh - 250px);min-height:760px}}
+
+/* Independent satellite observation landing panel */
+.p-observation-overview{display:flex;flex-direction:column;gap:18px;min-width:0}
+.p-observation-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:22px;border:1px solid var(--p-line);border-radius:7px;background:var(--p-surface)}
+.p-observation-kicker{margin:0 0 7px;color:var(--p-muted);font-size:10px;font-weight:700;letter-spacing:.14em}
+.p-observation-heading h2{font-size:24px;color:var(--p-ink);margin:0}
+.p-observation-heading p{margin:7px 0 0;color:var(--p-muted);font-size:12px}
+.p-observation-status{padding:6px 10px;border:1px solid var(--p-line);border-radius:4px;color:var(--p-secondary);font-size:11px;white-space:nowrap}
+.p-observation-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.p-observation-grid article{display:flex;flex-direction:column;gap:7px;padding:16px;border:1px solid var(--p-line);border-radius:6px;background:var(--p-surface);min-width:0}
+.p-observation-grid article span{color:var(--p-muted);font-size:11px}
+.p-observation-grid article strong{color:var(--p-ink);font-size:16px;overflow-wrap:anywhere}
+.p-observation-products{border:1px solid var(--p-line);border-radius:6px;background:var(--p-surface);padding:16px}
+.p-observation-products h3{margin:0 0 10px;font-size:13px}
+.p-observation-products ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.p-observation-products li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--p-line);font-size:12px}
+@media(max-width:700px){.p-observation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.p-observation-heading{flex-direction:column}.p-observation-products ul{grid-template-columns:1fr}}

@@ -36,7 +36,7 @@ function Chart({rows}:{rows:Observation[]}) {
 export default function PlatformPage({externalHost=false}:{externalHost?:boolean}={}) {
   const [initial]=useState(()=>readConsultation(externalHost&&typeof window!=='undefined'?window.location.search:'',Array.from(new Set(demo.map(r=>r.fecha))).sort()));
   const [tab,setTab]=useState(externalHost?'observed':initial.tab);
-  const [source,setSource]=useState<'demo'|'equipo'|'procesamiento'>(externalHost?'equipo':'demo');
+  const [source,setSource]=useState<'demo'|'equipo'|'procesamiento'>(externalHost?'procesamiento':'demo');
   const [accountOpen,setAccountOpen]=useState(false);
   const heading=useRef<HTMLHeadingElement>(null);
   function navigate(view:string){setTab(view);requestAnimationFrame(()=>heading.current?.focus());}

@@ -7,6 +7,7 @@ on:
       - 'deploy/cloudflare/**'
       - 'lib/platform/**'
       - 'app/plataforma/**'
+      - 'app/preview-portada/**'
       - 'components/j2/**'
       - 'components/j3/**'
       - 'public/fonts/**'

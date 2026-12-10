@@ -102,7 +102,18 @@ test('public charts include only curated synthetic observations and redact all n
  const sample=JSON.parse(match[1]);assert.equal(sample.rows.length,20);assert.ok(sample.rows.every((r:{tipo_dato:string})=>r.tipo_dato==='demo'));assert.ok(sample.rows.every((r:{calidad:string;valor:unknown})=>r.calidad==='valido'||r.valor===null));assert.ok(!html.includes('/api/v1/'));assert.ok(!html.includes('/j2-data/'));assert.match(html,/La imagen de referencia conserva su propia fecha/);
 });
 test('public home loads its photographic reference without shipping the map library or private application bundle',async()=>{
- const html=await(await setup(null).handler(req('/'))).text();assert.match(html,/src="\/muestra\/amani-rgb.jpg"/);assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Ver datos reales/);assert.match(html,/datos publicados de Amaní y Betania/);
+ const html=await(await setup(null).handler(req('/'))).text();assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Abrir el visor de datos/);assert.match(html,/datos publicados de Amaní y Betania/);
+ for(const id of ['amani','betania'])assert.match(html,new RegExp('data-live="'+id+'"'));
+ for(const section of ['resumen','series','mapa','alertas','bitacora','cuenca'])assert.match(html,new RegExp('href="/explorar#'+section+'"'));
+ assert.match(html,/id="equipo"/);assert.match(html,/href="\/login"/);assert.ok(!html.includes('↗'),'internal links use a plain arrow');
+});
+test('unknown public pages answer 404 with navigation instead of redirecting to login',async()=>{
+ for(const path of ['/noexiste','/explorar/otra','/catalogo-viejo']){const app=setup(null),response=await app.handler(req(path));assert.equal(response.status,404);assert.equal(app.count(),0);const html=await response.text();assert.match(html,/No encontramos esta página/);assert.match(html,/href="\/explorar"/);assert.match(html,/href="\/login"/);}
+ for(const path of ['/plataforma','/plataforma/','/assets/main.js','/muestra/amani-rgb.jpg/private']){const app=setup(null);assert.equal((await app.handler(req(path))).status,302);}
+ assert.equal((await setup(null).handler(req('/noexiste',{method:'HEAD'}))).body,null);
+});
+test('login explains the team space accurately and links back to public pages',async()=>{
+ const html=await(await setup(null).handler(req('/login'))).text();assert.ok(!html.includes('pendientes de integración'));assert.match(html,/Datos publicados por secciones/);assert.match(html,/<nav class="l-nav"/);assert.match(html,/href="\/explorar"/);
 });
 test('public outline follows the curated source geometry and geographic image extent',async()=>{
  const outline=JSON.parse(await readFile(new URL('../lib/platform/public-outline.json',import.meta.url),'utf8'));

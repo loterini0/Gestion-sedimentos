@@ -2,12 +2,14 @@ import { publicShell } from './public-pages.ts';
 
 /* Visor público HERMES: misma plantilla institucional del sitio, organizado en secciones y filtrable por año. */
 const css = `
+/* embed=1 oculta cabecera y pie; seccion=1 (espacio del equipo) muestra solo el panel: embalse y sección los controla la página contenedora. */
 .embed .u-header,.embed .u-footer,.embed .a-skip{display:none}.embed .u-main{padding-top:16px}
+.embed-section .h-head,.embed-section .h-identity,.embed-section .h-tabs{display:none}.embed.embed-section .u-main{padding:0 0 12px;max-width:none}
 .public-site{--h-ok:#1B6B45;--h-warn:var(--p-warning-ink);--h-bad:var(--p-error-ink);--h-neutral:var(--p-muted)}
 :root[data-theme=dark] .public-site{--h-ok:#8FD1A8}
-.h-head{display:flex;justify-content:space-between;align-items:flex-end;gap:28px;flex-wrap:wrap;margin-bottom:22px}
-.h-head>div{max-width:720px;min-width:0}.h-head .u-kicker{margin-bottom:14px}
-.h-head h1{font-size:clamp(1.75rem,3.4vw,2.5rem);line-height:1.15;font-weight:600;letter-spacing:-.8px;margin:0 0 10px}
+.h-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 28px;flex-wrap:wrap;margin-bottom:14px}
+.h-head>div{max-width:720px;min-width:0}.h-head .u-kicker{margin-bottom:8px}
+.h-head h1{font-size:clamp(1.5rem,2.6vw,2.125rem);line-height:1.15;font-weight:600;letter-spacing:-.6px;margin:0 0 6px}
 .h-lead{color:var(--p-muted);margin:0;font-size:.9375rem;line-height:1.75}
 .h-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:0}
 .h-field{display:flex;flex-direction:column;gap:6px;font-size:.75rem;color:var(--p-muted);min-width:0}
@@ -21,7 +23,7 @@ const css = `
 .h-identity strong{font-size:1rem;font-weight:600;line-height:1.4}
 .h-id-main strong{font-size:1.125rem}
 .h-sub{font-size:.75rem;color:var(--p-muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.h-tabs{display:flex;gap:2px;border-bottom:1px solid var(--p-line);overflow-x:auto;margin:26px 0 24px;scrollbar-width:thin}
+.h-tabs{display:flex;gap:2px;border-bottom:1px solid var(--p-line);overflow-x:auto;margin:18px 0 18px;scrollbar-width:thin;scroll-snap-type:x proximity}
 .h-tabs button{appearance:none;border:0;border-bottom:2px solid transparent;background:none;color:var(--p-muted);padding:10px 16px;min-height:48px;font-size:.875rem;white-space:nowrap;margin-bottom:-1px;display:inline-flex;align-items:center;gap:8px}
 .h-tabs button:hover{color:var(--p-ink)}
 .h-tabs button[aria-selected=true]{color:var(--p-ink);font-weight:600;border-bottom-color:var(--p-accent)}
@@ -139,7 +141,7 @@ const css = `
 .h-loading #content{opacity:.55;transition:opacity .2s}
 :root[data-a-large=true] .h-grid>*{grid-column:1/-1}:root[data-a-large=true] .h-identity{grid-template-columns:minmax(0,1fr)}:root[data-a-large=true] .h-transparency{grid-template-columns:minmax(0,1fr)}
 @media(max-width:960px){.h-grid>*{grid-column:1/-1}.h-identity{grid-template-columns:repeat(2,minmax(0,1fr))}.h-id-main{grid-column:1/-1}.h-transparency{grid-template-columns:minmax(0,1fr)}.h-transparency details{grid-column:auto}}
-@media(max-width:650px){.h-head{gap:18px}.h-filters,.h-filters .h-field{width:100%}.h-filters .h-field select{width:100%;min-width:0}.h-identity{grid-template-columns:minmax(0,1fr)}.h-tabs{margin:20px -16px 18px;padding:0 8px}.h-tabs button{padding:10px 12px;font-size:.8125rem}.h-card-head,.h-card-body,.h-about{padding-left:14px;padding-right:14px}.h-cells{grid-template-columns:repeat(2,minmax(0,1fr))}.h-cells strong{font-size:1.0625rem}.h-maptools{padding:12px 14px}.h-range input{width:110px}.h-maptools .h-field{flex:1 1 140px}.h-maptools .h-field select{width:100%;min-width:0}.h-map{min-height:340px}.h-indicators{grid-template-columns:minmax(0,1fr)}.h-legend{padding:8px 14px 12px}}
+@media(max-width:650px){.h-head{gap:18px}.h-filters,.h-filters .h-field{width:100%}.h-filters .h-field select{width:100%;min-width:0}.h-identity{grid-template-columns:minmax(0,1fr)}.h-tabs{margin:16px 0 16px;padding:0;flex-wrap:wrap;overflow:visible}.h-identity{grid-template-columns:repeat(2,minmax(0,1fr))}.h-identity>.h-id-main{grid-column:1/-1}.h-lead{font-size:.875rem}.h-tabs button{padding:10px 12px;font-size:.8125rem}.h-card-head,.h-card-body,.h-about{padding-left:14px;padding-right:14px}.h-cells{grid-template-columns:repeat(2,minmax(0,1fr))}.h-cells strong{font-size:1.0625rem}.h-maptools{padding:12px 14px}.h-range input{width:110px}.h-maptools .h-field{flex:1 1 140px}.h-maptools .h-field select{width:100%;min-width:0}.h-map{min-height:340px}.h-indicators{grid-template-columns:minmax(0,1fr)}.h-legend{padding:8px 14px 12px}}
 `;
 
 const script = `
@@ -147,7 +149,7 @@ const API='/api/public/v1/hermes/';
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(window.location.search);
 const requestedReservoir=query.get('embalse');
-if(query.get('embed')==='1')document.body.classList.add('embed');
+if(query.get('embed')==='1'){document.body.classList.add('embed');if(query.get('seccion')==='1')document.body.classList.add('embed-section')}
 const TABS=['resumen','series','mapa','alertas','bitacora','cuenca'];
 const HASH_ALIAS={panorama:'resumen',capas:'mapa',serie:'series',pronostico:'bitacora',bosque:'cuenca',clasificador:'cuenca'};
 let reservoir=['amani','betania'].includes(requestedReservoir)?requestedReservoir:'amani';
@@ -187,7 +189,7 @@ async function get(path){const r=await fetch(API+path,{headers:{Accept:'applicat
 function note(text,tone){const n=$('notice');n.textContent=text||'';n.className='h-notice'+(tone==='warning'?' h-warning':'');n.hidden=!text}
 function updateUrl(){const q=new URLSearchParams(location.search);q.set('embalse',reservoir);if(year==='todos')q.delete('anio');else q.set('anio',year);history.replaceState(null,'',location.pathname+'?'+q.toString()+location.hash)}
 function tabFromHash(){const h=decodeURIComponent(location.hash.slice(1));return TABS.includes(h)?h:(HASH_ALIAS[h]||'resumen')}
-function showTab(name,focus){if(!TABS.includes(name))name='resumen';activeTab=name;TABS.forEach(t=>{const on=t===name;$('tab-'+t).setAttribute('aria-selected',String(on));$('tab-'+t).tabIndex=on?0:-1;$('panel-'+t).hidden=!on});if(focus)$('tab-'+name).focus();if(location.hash.slice(1)!==name)history.replaceState(null,'',location.pathname+location.search+'#'+name);if(name==='mapa')ensureMap()}
+function showTab(name,focus,push){if(!TABS.includes(name))name='resumen';activeTab=name;TABS.forEach(t=>{const on=t===name;$('tab-'+t).setAttribute('aria-selected',String(on));$('tab-'+t).tabIndex=on?0:-1;$('panel-'+t).hidden=!on});if(focus)$('tab-'+name).focus();if(location.hash.slice(1)!==name)history[push?'pushState':'replaceState'](null,'',location.pathname+location.search+'#'+name);if(name==='mapa')ensureMap()}
 /* Resumen */
 function drawSummary(){const e=summary.embalse||{},latest=summary.ultima_escena||{},valid=summary.ultima_escena_valida||{};$('reservoir-name').textContent=e.nombre||reservoir;$('reservoir-region').textContent=e.region||'';$('reservoir-state').innerHTML='Estado general publicado '+levelChip(summary.estado_general);$('latest').innerHTML='<span class="h-label">Última escena</span><strong>'+esc(dateLabel(latest.fecha))+'</strong><span class="h-sub">'+qualityChip(latest.calidad)+' cobertura '+fmt(latest.cobertura_pct,1)+' %</span>';$('latest-valid').innerHTML='<span class="h-label">Última escena válida</span><strong>'+esc(dateLabel(valid.fecha))+'</strong><span class="h-sub">'+(valid.edad_dias!=null?'Hace '+esc(valid.edad_dias)+' días':'Sin antigüedad informada')+'</span>';$('generated').innerHTML='<span class="h-label">Actualización de la fuente</span><strong>'+esc(generatedLabel(summary.generado_utc))+'</strong><span class="h-sub">Fuente de datos: HERMES API v1</span>'}
 function metricCard(x,group){const rec=(monthly.registros||[]).find(r=>r.variable===x.variable&&r.fecha===x.fecha)||(monthly.registros||[]).find(r=>r.variable===x.variable);const source=x.fuente||rec?.fuente||'Fuente no detallada en el resumen';return '<article class="h-ind"><p class="h-ind-group">'+esc(group||'')+'</p><h4>'+esc(x.nombre||variableName(x.variable))+'</h4><p class="h-value">'+fmt(x.valor,4)+' <span class="h-unit">'+esc(unitLabel(x.unidad))+'</span></p><p class="h-chips">'+qualityChip(x.calidad)+(x.nivel&&x.nivel!=='no_aplica'?levelChip(x.nivel,'Nivel '):'')+(isUncalibrated(x)?estimatedChip():'')+'</p><p class="h-meta"><time datetime="'+esc(x.fecha)+'">'+esc(dateLabel(x.fecha))+'</time>'+(x.z_robusto!=null?' · z robusto '+fmt(x.z_robusto,2):'')+'</p><p class="h-source" title="'+esc(source)+'">Fuente: '+esc(shortSource(source))+'</p></article>'}
@@ -265,7 +267,7 @@ async function loadLayer(kind){
   if(map===targetMap&&$('layer-date').value===period)$('layer-status').textContent=status();
  }
 }
-function renderPolygons(){const items=(monthlyPolygons?.poligonos||[]).filter(p=>inYear(p.fecha||p.periodo_id)).slice().sort((a,b)=>String(b.periodo_id).localeCompare(String(a.periodo_id)));const months=new Set(layers.map(l=>l.fecha.slice(0,7)));$('polygon-rows').innerHTML=items.length?items.map(p=>'<tr class="h-row-'+esc(p.calidad)+'"><td><time datetime="'+esc(p.periodo_id)+'">'+esc(monthLabel(p.periodo_id))+'</time></td><td class="u-number">'+(p.area_km2==null?'—':fmt(p.area_km2,2)+' km²')+'</td><td>'+qualityChip(p.calidad)+'</td><td>'+(months.has(p.periodo_id)?'<button type="button" class="h-link-button" data-period="'+esc(p.periodo_id)+'">Ver en el mapa</button>':'<span class="h-fine">Sin capa</span>')+'</td></tr>').join(''):emptyRow(4,'No hay polígonos mensuales publicados en '+periodLabel()+'.')}
+function renderPolygons(){const items=(monthlyPolygons?.poligonos||[]).filter(p=>inYear(p.fecha||p.periodo_id)).slice().sort((a,b)=>String(b.periodo_id).localeCompare(String(a.periodo_id)));const months=new Set(layers.map(l=>l.fecha.slice(0,7)));$('polygon-rows').innerHTML=items.length?items.map(p=>'<tr class="h-row-'+esc(p.calidad)+'"><td><time datetime="'+esc(p.periodo_id)+'">'+esc(monthLabel(p.periodo_id))+'</time></td><td class="u-number">'+(p.area_km2==null?'—':fmt(p.area_km2,2)+' km²')+'</td><td>'+qualityChip(p.calidad)+'</td><td>'+(months.has(p.periodo_id)?'<button type="button" class="h-link-button" data-period="'+esc(p.periodo_id)+'" aria-label="Ver en el mapa el contorno de '+esc(monthLabel(p.periodo_id))+'">Ver en el mapa</button>':'<span class="h-fine">Sin capa</span>')+'</td></tr>').join(''):emptyRow(4,'No hay polígonos mensuales publicados en '+periodLabel()+'.')}
 /* Alertas */
 function alertCard(a){return '<article class="h-alert h-level-'+esc(a.nivel)+'"><div class="h-chips">'+levelChip(a.nivel)+'<span class="h-fine">'+esc(variableName(a.variable))+' · <time>'+esc(a.fecha||'')+'</time></span></div><p>'+esc(a.mensaje||'')+'</p></article>'}
 function renderAlerts(){const m=alerts.metodo||{};const active=alerts.activas||alerts.alertas||[];const all=alerts.historico||[];const hist=all.filter(a=>inYear(a.fecha)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));$('alerts-badge').textContent=active.length?String(active.length):'';$('alerts-badge').hidden=!active.length;$('alerts-stats').innerHTML=cells([['Alertas activas',active.length],['Históricas en '+(year==='todos'?'el periodo':year),hist.length],['Nivel atención',hist.filter(a=>a.nivel==='atencion').length],['Nivel alerta',hist.filter(a=>a.nivel==='alerta').length]]);$('alerts-active').innerHTML=active.length?'<div class="h-alert-list">'+active.map(alertCard).join('')+'</div>':'<p class="h-ok-note">No hay alertas activas para este embalse.</p>';$('alerts-method').innerHTML=m.nombre?dl([['Método',esc(m.nombre)],['Fórmula','<code>'+esc(m.formula||'—')+'</code>'],['Umbral de atención publicado',esc(m.umbral_atencion??'—')],['Umbral de alerta publicado',esc(m.umbral_alerta??'—')],['Base de referencia',esc(m.base||'—')],['Observaciones mínimas',esc(m.n_minimo??'—')],['Referencia',esc(m.referencia||'—')]],'h-dl-one')+(m.nota?'<p class="h-fine">'+esc(m.nota)+'</p>':''):'<p class="h-muted">HERMES no publicó el método de alertas para este embalse.</p>';$('alerts-rows').innerHTML=hist.length?hist.map(a=>'<tr><td><time datetime="'+esc(a.fecha)+'">'+esc(a.fecha)+'</time></td><td>'+esc(variableName(a.variable))+'</td><td class="u-number">'+fmt(a.valor,4)+' '+esc(unitLabel(a.unidad))+'</td><td class="u-number">'+fmt(a.z_robusto,2)+'</td><td>'+levelChip(a.nivel)+'</td><td class="h-wrap">'+esc(a.mensaje||'')+'</td></tr>').join(''):emptyRow(6,'No hay alertas históricas en '+periodLabel()+'.')}
@@ -288,10 +290,10 @@ async function loadReservoir(id){const seq=++loadSeq;reservoir=id;$('reservoir')
  if(activeTab==='mapa')ensureMap();
  get(id+'/serie_escena.json').catch(()=>({registros:[]})).then(sc=>{if(seq!==loadSeq)return;sceneSeries=sc||{registros:[]};renderScenes()});
 }
-$('tablist').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)showTab(b.dataset.tab)});
+$('tablist').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b){showTab(b.dataset.tab,false,true);b.scrollIntoView({block:'nearest',inline:'nearest'})}});
 $('tablist').addEventListener('keydown',e=>{const i=TABS.indexOf(activeTab);let n=null;if(e.key==='ArrowRight')n=TABS[(i+1)%TABS.length];if(e.key==='ArrowLeft')n=TABS[(i+TABS.length-1)%TABS.length];if(e.key==='Home')n=TABS[0];if(e.key==='End')n=TABS[TABS.length-1];if(n){e.preventDefault();showTab(n,true)}});
-window.addEventListener('hashchange',()=>showTab(tabFromHash()));
-document.addEventListener('click',e=>{const b=e.target.closest('[data-go-tab]');if(b){e.preventDefault();showTab(b.dataset.goTab);$('tablist').scrollIntoView({block:'start'})}});
+window.addEventListener('hashchange',()=>showTab(tabFromHash()));window.addEventListener('popstate',()=>showTab(tabFromHash()));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go-tab]');if(b){e.preventDefault();showTab(b.dataset.goTab,false,true);$('tablist').scrollIntoView({block:'start'})}});
 $('reservoir').addEventListener('change',e=>loadReservoir(e.target.value));
 $('year').addEventListener('change',e=>{year=e.target.value;updateUrl();if(summary)renderYearDependent()});
 $('variable').addEventListener('change',renderSeries);

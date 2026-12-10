@@ -3,7 +3,7 @@ import { PUBLIC_FONT_PATHS } from './appearance.ts';
 import { allowed } from './access.ts';
 import { ApiError, createPlatformApi, type ApiDependencies } from './api.ts';
 import { safeConsultationSearch } from './presentation.ts';
-import { publicHomeHtml, publicCatalogHtml, publicSampleHtml, PUBLIC_SAMPLE_ASSETS } from './public-pages.ts';
+import { publicHomeHtml, publicCatalogHtml, publicSampleHtml, publicNotFoundHtml, PUBLIC_SAMPLE_ASSETS } from './public-pages.ts';
 import { reservoirSample } from './reservoir-catalog.ts';
 import { publicSampleApi } from './public-api.ts';
 import { scientificApi } from './scientific-api.ts';
@@ -11,6 +11,8 @@ import { hermesPublicApi } from './hermes-api.ts';
 import { hermesDashboardHtml } from './hermes-pages.ts';
 // Cross-origin HTTPS services receive only this site's origin, never private paths.
 // OSM requires the genuine site Referer; same-origin suppressed it for map tiles.
+// Page-like paths outside these private prefixes are unknown pages: answer 404 instead of sending visitors to /login.
+const PRIVATE_PREFIX=/^\/(?:plataforma|assets|j2-data|reservoirs|muestra|fonts|platform-demo)(?:\/|$)/;
 const privateHeaders={'Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
 /** Requests for both pages and assets must pass the gate before ASSETS.fetch. */
 export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Request):Promise<Response>}) {
@@ -41,6 +43,7 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
       headers.set('X-Content-Type-Options','nosniff');
       return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
     }
+    if(!PRIVATE_PREFIX.test(url.pathname)&&!/\.[a-z0-9]{1,8}$/i.test(url.pathname))return new Response(request.method==='HEAD'?null:publicNotFoundHtml(),{status:404,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
     try {
       const user=await deps.authenticate(request);
       if(!deps.reservoirs.some(r=>allowed(user,'view',r.id))&&!(deps.science&&(await deps.science.catalog(user.reservoirs)).length))throw new ApiError(403,'Sin acceso a los embalses del proyecto.');

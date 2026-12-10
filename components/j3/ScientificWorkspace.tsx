@@ -1,49 +1,92 @@
 'use client';
-import {lazy,Suspense,useEffect,useState} from 'react';
-import {VARIABLES,type Variable,type Observation} from '../../lib/platform/contract';
+import {useEffect,useState} from 'react';
 import type {DeliverySummary} from '../../lib/platform/delivery-contract';
-import {monthlyPoints,plotDomain,type ScientificView} from '../../lib/platform/scientific-view';
-const ScientificMap=lazy(()=>import('./ScientificMap'));
+import type {ScientificView} from '../../lib/platform/scientific-view';
+import {RESERVOIR_NAMES} from '../../lib/platform/reservoir-policy';
+
+/**
+ * Entregas privadas de procesamiento (procedencia y archivos originales).
+ * Las vistas «Resumen de la entrega», «Mapa de la entrega» y «Evolución de entregas» se retiraron:
+ * duplicaban los datos HERMES y quedaban vacías mientras no hubiera entregas finalizadas.
+ */
 const root='/api/v1/procesamiento/';
-const labels:Record<string,string>={rgb:'RGB',ndti:'NDTI',mascara_agua:'Máscara de agua',poligono_agua:'Contorno'};
-const number=(v:number|null)=>v===null?'Sin dato válido':v.toLocaleString('es-CO',{maximumFractionDigits:3});
-async function get<T>(path:string,signal?:AbortSignal):Promise<T>{const r=await fetch(root+path,{credentials:'same-origin',cache:'no-store',signal});const d=await r.json() as T&{error?:string};if(!r.ok)throw Error(d.error??'Producto no disponible.');return d;}
-function SeriesChart({rows}:{rows:Observation[]}){
- const points=monthlyPoints(rows),values=points.flatMap(p=>p.row?.calidad==='valido'&&p.row.valor!==null?[p.row.valor]:[]);
- if(!values.length)return <p className="p-empty">No hay valores válidos para esta variable.</p>;
- const {min:lo,max:hi}=plotDomain(values),span=hi-lo,segments:string[]=[];let current='';
- const graph=points.map((p,i)=>({...p,x:55+i*630/Math.max(points.length-1,1),y:p.row?.calidad==='valido'&&p.row.valor!==null?135-(p.row.valor-lo)*90/span:null}));
- for(const p of graph){if(p.y===null){if(current)segments.push(current);current='';}else current+=p.x+','+p.y+' ';}if(current)segments.push(current);
- return <svg className="p-chart" viewBox="0 0 740 195" role="img" aria-label="Evolución de los productos recibidos. Las fechas sin entrega y los registros sin calidad válida interrumpen la línea.">{[45,90,135].map((y,i)=><g key={y}><line x1="55" x2="685" y1={y} y2={y} stroke="var(--p-line)"/><text x="45" y={y+5} textAnchor="end">{(hi-i*span/2).toFixed(2)}</text></g>)}{segments.map((s,i)=><polyline key={i} points={s} fill="none" stroke="var(--p-accent)" strokeWidth="2"/>)}{graph.map((p,i)=><g key={p.date}>{p.y!==null?<circle cx={p.x} cy={p.y} r="5" fill="var(--p-accent)"><title>{p.date}: {p.row?.valor}</title></circle>:<text x={p.x} y="100" textAnchor="middle">{points.length<8?'Sin dato':'×'}</text>}{i%Math.ceil(points.length/8)===0&&<text x={p.x} y="175" textAnchor="middle">{p.date.slice(0,7)}</text>}</g>)}</svg>;
+class RequestError extends Error{constructor(message:string,readonly status:number){super(message);}}
+async function get<T>(path:string,signal?:AbortSignal):Promise<T>{
+ const r=await fetch(root+path,{credentials:'same-origin',cache:'no-store',signal});
+ const d=await r.json().catch(()=>({})) as T&{error?:string};
+ if(!r.ok)throw new RequestError(d.error??'Producto no disponible.',r.status);
+ return d;
 }
-export default function ScientificWorkspace({view,canExport,preferred}:{view:string;canExport:boolean;preferred?:string}){
- const [catalog,setCatalog]=useState<{id:string;name:string;region:string}[]>([]),[reservoir,setReservoir]=useState(''),[deliveries,setDeliveries]=useState<DeliverySummary[]>([]),[id,setId]=useState(''),[data,setData]=useState<ScientificView|null>(null),[rows,setRows]=useState<Observation[]>([]),[variable,setVariable]=useState<Variable>('ndti_mediana'),[error,setError]=useState(''),[busy,setBusy]=useState(true),[retry,setRetry]=useState(0),[exporting,setExporting]=useState(false);
- useEffect(()=>{const c=new AbortController();setError('');setBusy(true);get<{items:typeof catalog}>('embalses',c.signal).then(d=>{if(!c.signal.aborted){setCatalog(d.items);setReservoir(d.items.find(r=>r.id===preferred)?.id??d.items[0]?.id??'');if(!d.items.length)setBusy(false);}}).catch(e=>{if(!c.signal.aborted){setError(e.message);setBusy(false);}});return()=>c.abort();},[preferred,retry]);
- useEffect(()=>{if(!reservoir)return;const c=new AbortController();setBusy(true);setData(null);setRows([]);setError('');setDeliveries([]);setId('');get<{items:DeliverySummary[]}>('entregas?embalse='+reservoir,c.signal).then(d=>{if(!c.signal.aborted){setDeliveries(d.items);setId(d.items[0]?.id??'');if(!d.items.length)setBusy(false);}}).catch(e=>{if(!c.signal.aborted){setError(e.message);setBusy(false);}});return()=>c.abort();},[reservoir,retry]);
- useEffect(()=>{if(!id||!reservoir)return;const c=new AbortController();setBusy(true);setData(null);setError('');
-  void Promise.all([get<ScientificView>('paquete?entrega='+id,c.signal),get<{items:Observation[]}>('series?embalse='+reservoir,c.signal)]).then(([d,series])=>{if(!c.signal.aborted){if(d.reservoir.id!==reservoir)throw Error('El paquete no corresponde al embalse seleccionado.');const selected=series.items.filter(r=>r.fecha===d.periodo);if(!selected.length||selected.some(r=>r.version!==d.version))throw Error('La versión activa cambió durante la consulta. Actualice los productos.');setData(d);setRows(series.items);setBusy(false);}}).catch(e=>{if(!c.signal.aborted){setError(e.message);setBusy(false);}});return()=>c.abort();
- },[id,reservoir,retry]);
- const selectedRows=rows.filter(r=>r.variable===variable),points=monthlyPoints(selectedRows);
- async function download(key?:string){
-  setExporting(true);setError('');try{const path=key?'archivo/'+id+'/'+key:'exportar?embalse='+reservoir+'&variable='+variable;const r=await fetch(root+path,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000)});if(!r.ok){const d=await r.json() as {error:string};throw Error(d.error);}
-   const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=key?data?.originals.find(f=>f.key===key)?.nombre??key:reservoir+'-'+variable+'-procesamiento.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }catch(e){setError(e instanceof Error?e.message:'No se pudo descargar.');}finally{setExporting(false);}
+const TYPE_LABEL:Record<string,string>={observado:'Observado',simulado:'Simulado',demo:'Demostración'};
+const mb=(bytes:number)=>(bytes/1_000_000).toLocaleString('es-CO',{maximumFractionDigits:2})+' MB';
+
+export default function ScientificWorkspace({canExport,preferred}:{canExport:boolean;preferred?:string;view?:string}){
+ const [catalog,setCatalog]=useState<{id:string;name:string;region:string}[]>([]);
+ const [reservoir,setReservoir]=useState('');
+ const [deliveries,setDeliveries]=useState<DeliverySummary[]>([]);
+ const [id,setId]=useState('');
+ const [data,setData]=useState<ScientificView|null>(null);
+ const [error,setError]=useState<{message:string;status:number}|null>(null);
+ const [busy,setBusy]=useState(true);
+ const [retry,setRetry]=useState(0);
+ const [exporting,setExporting]=useState('');
+ const fail=(e:unknown)=>{setError({message:e instanceof Error?e.message:'No disponible.',status:e instanceof RequestError?e.status:0});setBusy(false);};
+
+ useEffect(()=>{const c=new AbortController();setError(null);setBusy(true);
+  get<{items:typeof catalog}>('embalses',c.signal).then(d=>{if(c.signal.aborted)return;setCatalog(d.items);setReservoir(d.items.find(r=>r.id===preferred)?.id??d.items[0]?.id??'');if(!d.items.length)setBusy(false);}).catch(e=>{if(!c.signal.aborted)fail(e);});
+  return()=>c.abort();},[preferred,retry]);
+ useEffect(()=>{if(!reservoir)return;const c=new AbortController();setBusy(true);setData(null);setDeliveries([]);setId('');
+  get<{items:DeliverySummary[]}>('entregas?embalse='+reservoir,c.signal).then(d=>{if(c.signal.aborted)return;setDeliveries(d.items);setId(d.items[0]?.id??'');if(!d.items.length)setBusy(false);}).catch(e=>{if(!c.signal.aborted)fail(e);});
+  return()=>c.abort();},[reservoir,retry]);
+ useEffect(()=>{if(!id)return;const c=new AbortController();setBusy(true);setData(null);
+  get<ScientificView>('paquete?entrega='+id,c.signal).then(d=>{if(c.signal.aborted)return;if(d.reservoir.id!==reservoir)throw Error('El paquete no corresponde al embalse seleccionado.');setData(d);setBusy(false);}).catch(e=>{if(!c.signal.aborted)fail(e);});
+  return()=>c.abort();},[id,reservoir,retry]);
+
+ async function download(key:string){
+  setExporting(key);setError(null);
+  try{
+   const r=await fetch(root+'archivo/'+id+'/'+key,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(120000)});
+   if(!r.ok){const d=await r.json().catch(()=>({})) as {error?:string};throw new RequestError(d.error??'No se pudo descargar.',r.status);}
+   const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download=data?.originals.find(f=>f.key===key)?.nombre??key;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){fail(e);}finally{setExporting('');}
  }
- return <section className="p-science" aria-label="Productos recibidos del procesamiento">
-  <div className="p-toolbar"><div className="p-location"><strong>Productos recibidos</strong><span>Consulta privada del equipo</span></div><label>Embalse<select aria-label="Embalse de procesamiento" value={reservoir} disabled={busy&&!catalog.length} onChange={e=>setReservoir(e.target.value)}>{!catalog.length&&<option value="">Sin embalses autorizados</option>}{catalog.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label><label>Entrega mensual<select aria-label="Entrega mensual" disabled={!deliveries.length} value={id} onChange={e=>setId(e.target.value)}>{!deliveries.length&&<option value="">Sin entregas habilitadas</option>}{deliveries.map(d=><option key={d.id} value={d.id}>{d.periodo.slice(0,7)} · {d.version} · {d.tipo_dato}</option>)}</select></label><button type="button" onClick={()=>setRetry(r=>r+1)} disabled={busy}>Actualizar productos</button></div>
-  {error&&<p role="alert" className="p-error">{error}</p>}{busy&&<p role="status">Consultando las entregas del proyecto…</p>}
-  {!busy&&!error&&!data&&<div className="p-empty"><h2>Productos de procesamiento pendientes</h2><p>No hay entregas habilitadas para este embalse. La demostración se consulta en su propio apartado y no sustituye los resultados de Óscar.</p></div>}
-  {data&&!busy&&<><div className="p-notice" role="note" tabIndex={0}><strong>{data.tipo_dato==='demo'?'Entrega de demostración':data.tipo_dato==='simulado'?'Datos simulados':'Productos observados'}.</strong><span>Fuente: {data.source} · versión <code>{data.version}</code>. NDTI y B04/B03 son indicadores relativos sin calibrar; no expresan mg/L, NTU ni cantidad de sedimentos.</span></div>
-   {data.gaps.length>0&&<p className="p-map-note">Sin vista válida de: {data.gaps.map(g=>labels[g]??g).join(', ')}. Los productos ausentes o sin calidad válida no se reemplazan por los de otro mes.</p>}
-   {view==='observed'&&<section className="p-observation-overview" aria-label="Resumen de observación satelital">
-    <div className="p-observation-heading"><div><p className="p-observation-kicker">ÚLTIMA ENTREGA DISPONIBLE</p><h2>{data.reservoir.name}</h2><p>Periodo <time dateTime={data.periodo}>{data.periodo}</time> · versión <code>{data.version}</code></p></div><span className="p-observation-status">{data.tipo_dato==='demo'?'Demostración':data.tipo_dato==='simulado'?'Datos simulados':'Productos recibidos'}</span></div>
-    <div className="p-observation-grid"><article><span>Fuente de procesamiento</span><strong>{data.source}</strong></article><article><span>Escenas inventariadas</span><strong>{data.inventory.numero_escenas}</strong></article><article><span>Productos disponibles</span><strong>{data.products.filter(p=>p.calidad==='valido'&&p.url).length} / {data.products.length}</strong></article><article><span>Advertencias técnicas</span><strong>{data.report.advertencias.length}</strong></article></div>
-    <section className="p-observation-products"><h3>Productos de esta observación</h3><ul>{data.products.map(p=><li key={p.key}><span>{labels[p.producto]??p.producto}</span><span className={'p-quality p-quality-'+p.calidad}>{p.calidad.replace('_',' ')}</span></li>)}</ul></section>
-    <p className="p-map-note">Selecciona Visor geográfico para explorar las capas, Evolución temporal para consultar las series o Datos y acceso para revisar procedencia y archivos. Esta vista resume únicamente la entrega seleccionada.</p>
-   </section>}
-   {view==='map'&&<><div className="p-telemetry" role="region" tabIndex={0} aria-label="Indicadores de la entrega recibida"><dl className="p-metrics">{Object.entries(VARIABLES).map(([v,definition])=>{const row=data.observations.find(r=>r.variable===v);return <div key={v}><dt>{definition.label}</dt><dd><strong>{number(row?.calidad==='valido'?row.valor:null)}</strong><span className="p-unit">{definition.unit}</span>{row?.calidad!=='valido'&&<span className="p-quality p-quality-no_valido">{row?.calidad.replace('_',' ')??'no entregado'}</span>}</dd></div>;})}</dl></div><Suspense fallback={<p role="status">Preparando el visor mensual…</p>}><ScientificMap key={data.id} data={data}/></Suspense></>}
-   {view==='series'&&<section className="p-series-panel"><div className="p-panel-title"><h2>Evolución de productos recibidos</h2><label>Variable<select aria-label="Variable de procesamiento" value={variable} onChange={e=>setVariable(e.target.value as Variable)}>{Object.entries(VARIABLES).map(([key,d])=><option key={key} value={key}>{d.label}</option>)}</select></label></div><div className="p-chart-wrap" tabIndex={0} role="region" aria-label="Gráfica de procesamiento, desplazable"><SeriesChart rows={selectedRows}/></div><p className="p-map-note">Cada mes usa su versión activa. Los meses sin entrega y los registros sin calidad válida interrumpen la línea; no se interpolan.</p><div className="p-table-wrap" role="region" tabIndex={0} aria-label="Tabla de procesamiento, desplazable"><table><caption className="p-sr-only">Series recibidas y vacíos de calendario</caption><thead><tr><th scope="col">Mes</th><th scope="col">Valor</th><th scope="col">Unidad</th><th scope="col">Calidad / versión</th></tr></thead><tbody>{points.map(p=><tr key={p.date}><td><time dateTime={p.date}>{p.date.slice(0,7)}</time></td><td className="p-numeric">{number(p.row?.calidad==='valido'?p.row.valor:null)}</td><td className="p-unit">{VARIABLES[variable].unit}</td><td><span className={'p-quality p-quality-'+(p.row?.calidad??'no_valido')}>{p.row?.calidad.replace('_',' ')??'sin entrega'}</span> <code>{p.row?.version??'—'}</code></td></tr>)}</tbody></table></div><div className="p-export"><button type="button" disabled={!canExport||exporting} onClick={()=>void download()}>Descargar CSV de procesamiento</button><p>Cuota compartida: hasta cinco exportaciones diarias, según sus permisos.</p></div></section>}
-   {view==='data'&&<div className="p-data-grid"><article><h2>Procedencia de la entrega</h2><dl><dt>Embalse y periodo</dt><dd>{data.reservoir.name} · <time dateTime={data.periodo}>{data.periodo}</time></dd><dt>Fuente y versión</dt><dd>{data.source} · <code>{data.version}</code></dd><dt>Inventario</dt><dd><code>{data.inventory.numero_escenas}</code> escenas · {data.inventory.fuente}<ul>{data.inventory.escenas.map(s=><li key={s.id}><code>{s.id}</code>{s.fecha&&' · '+s.fecha}</li>)}</ul></dd><dt>Comprobación técnica</dt><dd>{data.report.preparador}. No constituye calibración ni validación científica.</dd></dl>{data.report.advertencias.map((text,i)=><p className="p-map-note" key={i}>{text}</p>)}</article><article><h2>Archivos y acceso</h2><p>Los originales permanecen privados. Cada descarga consume la cuota de exportación.</p><ul className="p-originals">{data.originals.map(f=><li key={f.key}><span><code>{f.nombre}</code> · <code>{(f.bytes/1_000_000).toFixed(2)} MB</code> · {f.calidad.replace('_',' ')}</span><button type="button" disabled={!canExport||exporting} onClick={()=>void download(f.key)}>Descargar {f.nombre}</button></li>)}</ul>{!canExport&&<p className="p-map-note">Su cuenta permite consultar, pero no descargar originales.</p>}</article></div>}
-  </>}
+
+ const unconfigured=error&&(error.status===503||error.status===404);
+ const selected=deliveries.find(d=>d.id===id);
+ return <section className="pv-deliveries" aria-labelledby="pv-deliveries-title">
+  <header className="pv-section-head">
+   <div><h3 id="pv-deliveries-title">Entregas privadas del equipo</h3><p>Paquetes recibidos del procesamiento propio: inventario de escenas, comprobación técnica y archivos originales. No se publican en el explorador.</p></div>
+   {catalog.length>0&&<div className="pv-controls">
+    <label className="ui-field">Embalse<select value={reservoir} onChange={e=>setReservoir(e.target.value)}>{catalog.map(r=><option key={r.id} value={r.id}>{RESERVOIR_NAMES[r.id]??r.name}</option>)}</select></label>
+    {deliveries.length>0&&<label className="ui-field">Entrega<select value={id} onChange={e=>setId(e.target.value)}>{deliveries.map(d=><option key={d.id} value={d.id}>{d.periodo.slice(0,7)} · {d.version}</option>)}</select></label>}
+   </div>}
+  </header>
+  {busy&&<div className="pv-grid" aria-busy="true" role="status" aria-label="Cargando entregas"><div className="skeleton skeleton-card"/><div className="skeleton skeleton-card"/></div>}
+  {!busy&&unconfigured&&<div className="ui-empty"><strong>La recepción de entregas privadas no está activa en este entorno.</strong><span>Cuando el equipo publique la primera entrega, aquí aparecerán su procedencia y los archivos originales. Mientras tanto, la trazabilidad de los datos HERMES está completa en las secciones anteriores.</span></div>}
+  {!busy&&error&&!unconfigured&&<div className="ui-alert" role="alert"><strong>No fue posible consultar las entregas.</strong> {error.message} <button type="button" className="ui-link" onClick={()=>setRetry(v=>v+1)}>Reintentar</button></div>}
+  {!busy&&!error&&!catalog.length&&<div className="ui-empty"><strong>Su cuenta no tiene embalses con entregas privadas.</strong><span>Solicite acceso a la administración del proyecto.</span></div>}
+  {!busy&&!error&&catalog.length>0&&!deliveries.length&&<div className="ui-empty"><strong>Aún no hay entregas finalizadas para {RESERVOIR_NAMES[reservoir]??reservoir}.</strong><span>Las entregas aparecen aquí cuando la administración las finaliza y las activa.</span></div>}
+  {!busy&&data&&selected&&<div className="pv-grid">
+   <article className="ui-card">
+    <h4>Procedencia de la entrega {selected.tipo_dato!=='observado'&&<span className="ui-badge ui-badge-demo">{TYPE_LABEL[selected.tipo_dato]??selected.tipo_dato}</span>}</h4>
+    <dl className="ui-dl">
+     <div><dt>Embalse y periodo</dt><dd>{data.reservoir.name} · <time dateTime={data.periodo}>{data.periodo.slice(0,7)}</time></dd></div>
+     <div><dt>Fuente</dt><dd>{data.source}</dd></div>
+     <div><dt>Versión del modelo</dt><dd><code>{data.version}</code> · revisión {selected.revision}</dd></div>
+     <div><dt>Recibida</dt><dd><time dateTime={selected.created_at}>{new Date(selected.created_at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Bogota'})}</time></dd></div>
+     <div><dt>Inventario</dt><dd>{data.inventory.numero_escenas} escenas · {data.inventory.fuente}</dd></div>
+     <div><dt>Comprobación técnica</dt><dd>{data.report.preparador}. No constituye calibración ni validación científica.</dd></div>
+    </dl>
+    {data.inventory.escenas.length>0&&<details className="ui-details"><summary>Escenas inventariadas ({data.inventory.escenas.length})</summary><ul className="ui-mono-list">{data.inventory.escenas.map(s=><li key={s.id}><code>{s.id}</code>{s.fecha&&' · '+s.fecha}</li>)}</ul></details>}
+    {data.report.advertencias.map((text,i)=><p className="ui-note" key={i}>{text}</p>)}
+   </article>
+   <article className="ui-card">
+    <h4>Archivos originales</h4>
+    <p className="ui-fine">Permanecen privados. Cada descarga consume la cuota diaria de exportación de su cuenta.</p>
+    <ul className="pv-files">{data.originals.map(f=><li key={f.key}><span><code>{f.nombre}</code><small>{mb(f.bytes)} · {f.calidad.replace('_',' ')}</small></span><button type="button" className="ui-button" disabled={!canExport||!!exporting} onClick={()=>void download(f.key)}>{exporting===f.key?'Descargando…':'Descargar'}</button></li>)}</ul>
+    {!canExport&&<p className="ui-note">Su rol permite consultar, pero no descargar originales.</p>}
+   </article>
+  </div>}
  </section>;
 }

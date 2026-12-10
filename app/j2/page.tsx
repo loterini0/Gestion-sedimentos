@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ChartNoAxesCombined, Database, Download, Info, Layers, MapPinned, RefreshCw, Satellite } from 'lucide-react';
 import MapViewer from '../../components/j2/MapViewer';
@@ -155,7 +156,7 @@ export default function J2Page() {
   return (
     <div className="j2-app">
       <header className="j2-header">
-        <a className="j2-brand" href="/"><Database size={29} /><span>Gestión de sedimentos</span></a>
+        <Link className="j2-brand" href="/"><Database size={29} /><span>Gestión de sedimentos</span></Link>
         <span className="j2-header-context">UNAL · Sede Manizales</span>
       </header>
       <main className="j2-main">

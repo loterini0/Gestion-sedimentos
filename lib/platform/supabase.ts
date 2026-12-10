@@ -2,7 +2,6 @@ import { ApiError, type ApiDependencies } from './api.ts';
 import type { Principal } from './access.ts';
 import { supabaseAdministration } from './supabase-admin.ts';
 import { supabaseScience } from './supabase-science.ts';
-import { allowed } from './access.ts';
 
 export interface PlatformConfig { SUPABASE_URL?: string; SUPABASE_ANON_KEY?: string; SUPABASE_SERVICE_ROLE_KEY?: string }
 export function supabaseAccess(config: PlatformConfig, transport: typeof fetch = fetch): Pick<ApiDependencies,'authenticate'|'login'|'consume'|'audit'|'configured'|'recover'|'resetPassword'|'administration'|'science'> {

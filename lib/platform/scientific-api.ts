@@ -2,7 +2,7 @@ import { ApiError, type ApiDependencies } from './api.ts';
 import { allowed, type Principal } from './access.ts';
 import { uuid } from './admin.ts';
 import { isVariable, observationsCsv, presentObservation, type Observation } from './contract.ts';
-import { MAX_PACKAGE_JSON, parseDelivery, packageGaps, NDTI_LEGEND, type Delivery, type DeliverySummary, type DeliveryFile, type DeliveryManifest, type FileKey } from './delivery-contract.ts';
+import { MAX_PACKAGE_JSON, parseDelivery, packageGaps, NDTI_LEGEND, type Delivery, type DeliverySummary, type DeliveryFile, type DeliveryManifest } from './delivery-contract.ts';
 
 export interface ScientificRepository {
   catalog(ids:string[]):Promise<{id:string;name:string;region:string}[]>;

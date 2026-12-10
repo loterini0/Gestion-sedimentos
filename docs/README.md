@@ -12,4 +12,4 @@ Documentación vigente de la web y la aplicación Android. La rama `main` reúne
 8. [Recepción de productos](RECEPCION_PRODUCTOS.md): preparación en Python, carga privada, comprobación, versiones y consulta mensual.
 9. [Solicitud para Óscar](SOLICITUD_DATOS_OSCAR.md): mensaje listo para copiar; no se ha enviado.
 
-`j2/` conserva los documentos y archivos de la segunda entrega. `j3/supabase/` conserva el esquema de acceso. `api/` y `j3/worker/` son referencias anteriores; el Worker que se despliega actualmente es `deploy/cloudflare/worker.ts`.
+`j2/` conserva los documentos y archivos de la segunda entrega. `j3/supabase/` conserva el esquema de acceso. `api/` conserva el catálogo de la segunda entrega; el Worker que se despliega es `deploy/cloudflare/worker.ts`.

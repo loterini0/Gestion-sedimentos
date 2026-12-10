@@ -49,7 +49,7 @@ const manifest:DeliveryManifest={schema_version:'1.0',embalse:{id:'amani',nombre
 const delivery:Delivery={id:'00000000-0000-4000-8000-0000000000d1',embalse:'amani',periodo:lastMonth,version:'demo-local',tipo_dato:'demo',estado:'activo',revision:1,created_at:new Date().toISOString(),manifest};
 const science:ScientificRepository={
   catalog:async ids=>ids.includes('amani')?[{id:'amani',name:'Amaní',region:'Caldas'}]:[],
-  list:async(actor,_admin,_page,reservoir)=>actor.reservoirs.includes('amani')&&(!reservoir||reservoir==='amani')?[(({manifest:_m,...summary})=>summary)(delivery)]:[],
+  list:async(actor,_admin,_page,reservoir)=>actor.reservoirs.includes('amani')&&(!reservoir||reservoir==='amani')?[(({manifest:_unused,...summary})=>{void _unused;return summary;})(delivery)]:[],
   get:async id=>{if(id!==delivery.id)throw new ApiError(404,'Entrega no encontrada.');return delivery;},
   series:async reservoir=>reservoir==='amani'?observations:[],
   create:async()=>{throw new ApiError(501,'La vista previa local no recibe paquetes.');},

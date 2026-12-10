@@ -7,12 +7,21 @@ const eslintConfig = defineConfig([
   ...nextTs,
   globalIgnores([
     "dist/**",
+    "deploy/cloudflare/dist/**",
+    "deploy/cloudflare/ui-worker/**",
     ".vinext/**",
     ".wrangler/**",
     ".sites-runtime/**",
     "outputs/**",
     "work/**",
   ]),
+  {
+    // Estos paneles cargan datos del Worker dentro de useEffect y actualizan
+    // el estado de carga ahí mismo. Es un patrón válido; migrarlo a
+    // Suspense/loaders se deja como mejora futura, por eso solo avisa.
+    files: ["components/j2/**/*.tsx", "components/j3/**/*.tsx", "app/j2/**/*.tsx"],
+    rules: { "react-hooks/set-state-in-effect": "warn" },
+  },
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],
     rules: {

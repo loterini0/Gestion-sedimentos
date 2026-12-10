@@ -1,31 +1,35 @@
 # Despliegue en Cloudflare y Supabase
 
-La plataforma está alojada fuera de ChatGPT en **https://gesti-n-sedimentos.jloteror.workers.dev/**. El Worker entrega páginas públicas y un espacio privado, con autenticación y permisos de Supabase. No se debe recrear el proyecto existente ni repetir la migración inicial.
+La plataforma se publica como Cloudflare Worker en **https://gesti-n-sedimentos.jloteror.workers.dev/**. La integración de resultados científicos consulta la API pública HERMES v1 de Óscar a través del proxy del Worker; no requiere claves HERMES ni secretos en el navegador o en Android.
 
 ## Configuración de entrega
 
 | Opción | Valor |
 | --- | --- |
-| Repositorio privado | `loterini0/Gestion-sedimentos` |
-| Rama de producción | `main`, después de integrar y validar los cambios |
+| Repositorio | `loterini0/Gestion-sedimentos` |
+| Rama de producción | `main` |
 | Build | `npm run build:external` |
 | Deploy | `npm run deploy:external` |
-| Raíz | `/` |
 | Node | 24 |
 | Worker | `gesti-n-sedimentos` |
 | Configuración | `deploy/cloudflare/wrangler.jsonc` |
 
-El nombre del Worker se conserva para mantener la URL y la configuración existentes, aunque el repositorio tenga el nombre corregido.
+El nombre del Worker se conserva para mantener la URL existente. La configuración usa `keep_vars: true`, `keep_names: false` y `assets.run_worker_first: true`; no cambiar estos valores sin revisar primero las reglas de acceso a recursos privados.
 
-Cloudflare debe mantener `keep_vars: true`, `keep_names: false` y `assets.run_worker_first: true`. El primer ajuste conserva las variables configuradas en el panel; el último obliga a pasar por los permisos antes de entregar recursos privados.
+## Secretos de GitHub Actions
 
-## Variables de servidor
+En **GitHub → Settings → Secrets and variables → Actions → Repository secrets** deben existir:
 
-`SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` ya se gestionan en el entorno del Worker. La clave de servicio es un secreto del servidor: no se necesita en Flutter ni en el navegador. Un entorno sin estas variables permite la muestra pública, pero no el acceso del equipo.
+- `CLOUDFLARE_API_TOKEN`: token de Cloudflare con permisos para desplegar Workers en la cuenta del proyecto.
+- `CLOUDFLARE_ACCOUNT_ID`: identificador de la cuenta Cloudflare propietaria del Worker.
 
-Para desarrollo local puede crear `deploy/cloudflare/.dev.vars`, que no debe versionarse. No copie claves a documentación, capturas, incidencias ni archivos de prueba.
+No pegar estos valores en el repositorio, en el chat, en variables públicas ni en archivos versionados. La clave de servicio de Supabase permanece como secreto del Worker; no se debe añadir a GitHub Actions ni a la APK.
 
-## Ejecutar y comprobar
+El Worker ya utiliza `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` desde su configuración de entorno. `keep_vars: true` evita borrar variables existentes al publicar. Antes de desplegar, verificar en Cloudflare → Workers & Pages → `gesti-n-sedimentos` → Settings → Variables and Secrets que las tres variables estén configuradas; la clave de servicio debe ser tipo Secret.
+
+## Validación antes de publicar
+
+Desde la raíz del repositorio:
 
 ```bash
 npm ci
@@ -33,12 +37,19 @@ npm test
 npx tsc --noEmit --project tsconfig.external.json
 npm run build:external
 npx wrangler deploy --dry-run --config deploy/cloudflare/wrangler.jsonc
-npm run start
 ```
 
-`npm run dev` compila y abre Wrangler local. `npm run dev:prototype` conserva la referencia anterior para consultar evidencias; no es el despliegue de entrega.
+La acción **Publicación de producción Cloudflare** repite las pruebas de contrato, compilación, tipos y dry-run. Después de publicar verifica:
 
-Para desplegar desde un equipo autorizado:
+1. La portada y `/hermes`.
+2. El catálogo y estado de la API pública.
+3. Los resúmenes de Amaní y Betania.
+4. La disponibilidad de los seis tipos PNG por embalse: RGB, NDWI, NDTI, NDCI, SST y RF.
+5. El índice de polígonos y al menos un GeoJSON mensual válido cuando exista.
+
+El flujo solo publica desde `main`. Un `workflow_dispatch` ejecutado desde una rama distinta no publica, porque el trabajo comprueba explícitamente `refs/heads/main`. Para probar la nueva versión en el Worker real, primero integrar el PR validado en `main` y luego ejecutar **Actions → Publicación de producción Cloudflare → Run workflow**. También se ejecuta automáticamente al cambiar archivos de despliegue en `main`.
+
+## Ejecución manual desde un equipo autorizado
 
 ```bash
 npx wrangler login
@@ -46,22 +57,24 @@ npm run build:external
 npm run deploy:external
 ```
 
-Con la integración Git, Cloudflare ejecuta los comandos al cambiar la rama de producción. La compilación del repositorio y la selección de rama en Cloudflare son ajustes independientes: comprobar ambos al integrar a `main`.
+Después de publicar, comprobar manualmente:
 
-## Público y privado
+- `/` abre la portada.
+- `/hermes` muestra el explorador de resultados publicados.
+- `/plataforma` solicita autenticación cuando no existe sesión.
+- `/api/public/v1/hermes/amani/resumen.json` y `/api/public/v1/hermes/betania/resumen.json` responden con JSON.
+- En el mapa se puede cambiar entre las seis capas y los meses publicados, y activar/desactivar los contornos disponibles.
 
-La raíz, `/explorar`, las fuentes, los recursos curados de `/muestra/` y dos rutas de API pública permiten consultar la demostración. El catálogo público contiene solo muestras expresamente publicadas, sin perfiles ni rutas internas del equipo.
+## Variables privadas y permisos
 
-`/plataforma`, `/api/v1/` y los paquetes originales requieren sesión y permisos. Los archivos TIFF/COG requieren autorización de exportación y cuota. Se controla el embalse propietario de cada paquete. No se publican automáticamente los nuevos archivos de `public/`.
+Las variables de Supabase se administran en el entorno del Worker. Para desarrollo local se puede crear `deploy/cloudflare/.dev.vars`, que no debe versionarse. No copiar claves a documentación, capturas, incidencias ni archivos de prueba.
 
-La demostración usa el registro de muestras. **Productos recibidos** consulta las versiones habilitadas en PostgreSQL y el almacenamiento privado de Supabase mediante el adaptador del Worker. El preparador genera vistas PNG ligeras de los COG y conserva los originales según permisos. No se necesita un servidor de teselas para esta versión. El primer paquete real de Óscar sigue pendiente; consulte la [guía de recepción](../../docs/RECEPCION_PRODUCTOS.md).
+La raíz, `/explorar`, `/hermes` y los recursos científicos públicos no requieren sesión. `/plataforma`, `/api/v1/` y los paquetes originales permanecen sujetos a autenticación y permisos. Las exportaciones TIFF/COG conservan sus controles de autorización, cuota y auditoría.
 
-## Verificación del despliegue
+## Interpretación de productos científicos
 
-1. La portada y catálogo abren sin iniciar sesión.
-2. `/plataforma` sin sesión lleva al acceso del equipo; las API privadas rechazan consultas sin autorización.
-3. La cuenta autorizada solo ve sus embalses y descarga CSV según permisos.
-4. Flutter consulta la misma API y no utiliza el inicio de sesión de ChatGPT.
-5. Los valores parciales/no válidos permanecen nulos y la fecha de imagen es independiente del mes de la serie.
+La API de Óscar es la fuente de los resultados publicados. Los indicadores NDTI y NDCI son relativos y no calibrados; no representan mg/L ni NTU. SST se presenta como estimado sin calibrar. NDWI apoya la delimitación del agua. Los valores con calidad `no_valido` no deben incorporarse a las series como mediciones válidas. Si la fuente informa una actualización pendiente, la interfaz conserva la última respuesta válida y comunica el estado sin mostrar errores técnicos.
 
-La acción **Alojamiento externo privado** conserva capturas y auditoría automática de la web. [Guía de entrega](../../docs/ENTREGA.md).
+La prueba de despliegue confirma disponibilidad HTTP y estructura básica de los recursos; no reemplaza la revisión científica de los resultados ni las pruebas en dispositivos Android físicos.
+
+[Guía de entrega](../../docs/ENTREGA.md) · [Integración HERMES v1](../../docs/INTEGRACION_HERMES.md) · [Administración del equipo](../../docs/ADMINISTRACION.md).

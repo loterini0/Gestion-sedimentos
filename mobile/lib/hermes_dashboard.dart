@@ -91,7 +91,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         if(uncal)const Text('Estimado, sin calibrar',style:TextStyle(fontSize:11,color:Color(0xffb45309))),
         Text('Fuente: $source',style:const TextStyle(fontSize:10,height:1.5)),
         _allFields(item),
-      ])),
+      ]),
       const SizedBox(height:8),Align(alignment:Alignment.centerRight,child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(value(item['valor']),style:mono.copyWith(fontSize:19)),Text(item['unidad'] as String? ?? '',style:mono.copyWith(fontSize:10))])),
     ])));
   }

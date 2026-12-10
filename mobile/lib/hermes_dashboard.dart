@@ -18,7 +18,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   HermesReservoirData? data;
   Map<String,dynamic>? status;
   List<Map<String,dynamic>> reservoirs=[];
-  String reservoir='amani',variable='ndti_mediana',layer='ndti',layerDate='',message='',mapBase='sat';
+  String reservoir='amani',variable='ndti_mediana',sceneVariable='ndti_mediana',layer='ndti',layerDate='',message='',mapBase='sat';
   double layerOpacity=.85;
   bool showWater=true,showDomain=true,showWatershed=false,showDam=true,loading=false;
   @override void initState(){super.initState();refresh();}
@@ -141,9 +141,12 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     ]);
   }
   Widget _sceneRecords(HermesReservoirData d){
-    final rows=d.sceneRecords.where((r)=>r['variable']==variable).toList()..sort((a,b)=>(b['fecha'] as String).compareTo(a['fecha'] as String));
+    final vars=d.sceneRecords.map((r)=>r['variable'] as String? ?? '').where((v)=>v.isNotEmpty).toSet().toList()..sort();
+    if(vars.isNotEmpty&&!vars.contains(sceneVariable))sceneVariable=vars.first;
+    final rows=d.sceneRecords.where((r)=>r['variable']==sceneVariable).toList()..sort((a,b)=>(b['fecha'] as String).compareTo(a['fecha'] as String));
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('Últimas observaciones por escena',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
+      const Text('Observaciones por escena',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
+      if(vars.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('scene-variable-$sceneVariable'),initialValue:sceneVariable,isExpanded:true,decoration:const InputDecoration(labelText:'Variable de escena'),items:vars.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>sceneVariable=v);}),
       if(rows.isEmpty)const Text('No hay observaciones individuales disponibles para esta variable.'),
       for(final row in rows)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['calidad'] as String? ?? '',style:const TextStyle(fontSize:10))]),

@@ -54,6 +54,15 @@ with tempfile.TemporaryDirectory(prefix='sedimentos-flutter-') as directory:
     ET.SubElement(tree.getroot(), 'uses-permission', {f'{{{android}}}name': 'android.permission.INTERNET'})
     tree.find('application').set(f'{{{android}}}label', 'Gestión de sedimentos')
     tree.write(manifest, encoding='utf-8', xml_declaration=True)
+    def run(cmd, _original=run):  # TEMP-DIAG
+        r = subprocess.run(cmd, cwd=project, capture_output=True, text=True)
+        out = r.stdout + r.stderr
+        print(out, flush=True)
+        if r.returncode:
+            keys = [l for l in out.splitlines() if any(k in l for k in ('error', 'warning', 'Expected', 'Actual', 'Exception', '[E]', 'Error', 'The following'))]
+            msg = '\n'.join(keys[:40] + ['---'] + out.splitlines()[-15:])[:3800]
+            print('::error::' + msg.replace('%', '%25').replace('\n', '%0A'), flush=True)
+            raise SystemExit(1)
     run(['flutter', 'pub', 'get'])
     run(['flutter', 'analyze', '--no-fatal-infos'])
     run(['flutter', 'test', 'test/data_test.dart', 'test/api_test.dart', 'test/hermes_api_test.dart', '--timeout', '60s', '--reporter', 'expanded'])

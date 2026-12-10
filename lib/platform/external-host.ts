@@ -24,6 +24,14 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
     const url=new URL(request.url);
     if(url.pathname.startsWith('/api/public/v1/hermes/'))return hermesPublicApi(request);
     if(url.pathname==='/hermes'){if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});return new Response(null,{status:302,headers:{Location:'/explorar'+url.search,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
+    // El explorador público solo necesita saber si hay una sesión del equipo para mostrar el modo autenticado;
+    // responde siempre 200 (sin exponer identidad) para no generar errores 401 en la consola del visitante.
+    if(url.pathname==='/api/public/v1/sesion'){
+      const session=request.method==='GET'?await api(new Request(new URL('/api/v1/session',url),{method:'GET',headers:request.headers})):null;
+      let body:{autenticado:boolean;rol?:string;descargas?:boolean}={autenticado:false};
+      if(session?.ok){try{const data=await session.json() as {user?:{role?:string;can_export?:boolean}};if(data.user)body={autenticado:true,rol:data.user.role,descargas:data.user.can_export===true};}catch{/* sin sesión */}}
+      return new Response(JSON.stringify(body),{status:request.method==='GET'?200:405,headers:{...privateHeaders,'Content-Type':'application/json','Cache-Control':'no-store'}});
+    }
     if(url.pathname.startsWith('/api/public/v1/'))return publicSampleApi(request);
     if(url.pathname.startsWith('/api/v1/procesamiento/')||url.pathname.startsWith('/api/v1/admin/entregas'))return science?science(request):new Response(JSON.stringify({error:'Recepción de productos no configurada.'}),{status:503,headers:{...privateHeaders,'Content-Type':'application/json'}});
     if(url.pathname.startsWith('/api/v1/'))return api(request);

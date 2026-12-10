@@ -2,7 +2,7 @@
 
 ## Propósito
 
-HERMES es una fuente pública adicional para consultar los resultados publicados de los embalses Amaní y Betania. No reemplaza la API privada del proyecto, el control de usuarios de Supabase ni la recepción de productos científicos.
+HERMES es una fuente pública adicional para consultar los resultados publicados del embalse Amaní. Aunque HERMES también publica Betania, la plataforma solo habilita Amaní (`lib/platform/reservoir-policy.ts`): el proxy responde 404 para otros embalses y los retira del catálogo. No reemplaza la API privada del proyecto, el control de usuarios de Supabase ni la recepción de productos científicos.
 
 ## Fuente y rutas
 
@@ -35,7 +35,7 @@ La plataforma consume HERMES mediante el proxy público `/api/public/v1/hermes/`
 ## Organización del visor web (`/explorar`)
 
 - Usa la plantilla institucional del sitio público: cabecera, pie, tema claro u oscuro y panel de lectura.
-- Filtros globales: embalse (`?embalse=amani|betania`) y año (`?anio=AAAA`; sin el parámetro se muestran todos los años).
+- Filtros globales: embalse (`?embalse=amani`) y año (`?anio=AAAA`; sin el parámetro se muestran todos los años).
 - El año filtra las series y sus tablas, los meses de capas, los contornos mensuales, el historial de alertas, la bitácora y las alertas de deforestación. Los indicadores del resumen muestran siempre el último valor publicado.
 - Secciones como pestañas enlazables: `#resumen`, `#series`, `#mapa`, `#alertas`, `#bitacora` y `#cuenca`. El enlace antiguo `#panorama` abre el resumen.
 - `?embed=1` oculta la cabecera y el pie para insertar el visor en otra página.

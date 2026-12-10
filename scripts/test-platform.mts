@@ -248,3 +248,12 @@ test('manual recovery is limited to active, granted members and does not write p
  const adapter=supabaseAdministration(mockConfig,transport);await adapter.recovery!(admin,targetId);assert.equal(generated,1);assert.ok(!paths.some(p=>p.endsWith('/recover')||p.endsWith('/user')));
  active=false;await assert.rejects(()=>adapter.recovery!(admin,targetId),(e:unknown)=>e instanceof ApiError&&e.status===409);assert.equal(generated,1);
 });
+
+test('administration only grants the Amaní reservoir',async()=>{
+ const {membershipInput}=await import('../lib/platform/admin.ts');
+ const actor={id:'00000000-0000-4000-8000-000000000001',email:'admin@demo.local',role:'administrador',active:true,can_export:true,reservoirs:['amani','betania']} as unknown as Principal;
+ const base={role:'investigador',active:true,can_export:false,revision:1,activation_blocked:false};
+ assert.deepEqual(membershipInput({...base,reservoirs:['amani']},actor,['amani','betania']).reservoirs,['amani']);
+ assert.throws(()=>membershipInput({...base,reservoirs:['betania']},actor,['amani','betania']),(e:unknown)=>e instanceof ApiError&&e.status===400);
+ assert.throws(()=>membershipInput({...base,reservoirs:['amani','betania']},actor,['amani','betania']),(e:unknown)=>e instanceof ApiError&&e.status===400);
+});

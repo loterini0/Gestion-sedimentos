@@ -1,13 +1,17 @@
+import { ENABLED_RESERVOIRS, isEnabledReservoir } from './reservoir-policy.ts';
 const HERMES_BASE='https://ojaco12.github.io/hermes-monitor/api/v1/';
-const RESERVOIRS=new Set(['amani','betania']);
+// Solo los embalses habilitados por la política del proyecto se exponen, aunque HERMES publique otros.
+const RESERVOIRS=new Set<string>(ENABLED_RESERVOIRS);
 const JSON_RESOURCES=new Set(['resumen.json','serie_mensual.json','serie_escena.json','alertas.json','capas.json','poligonos.json','dominio.geojson','bitacora.json','cuenca.geojson','cuenca_bosque.json','clasificador.json']);
-const ASSET_PATH=/^(amani|betania)\/capas\/\d{4}-\d{2}_(?:rgb|ndti|ndwi|ndci|rf|sst)\.png$/;
+const ASSET_PATH=/^([a-z0-9_-]+)\/capas\/\d{4}-\d{2}_(?:rgb|ndti|ndwi|ndci|rf|sst)\.png$/;
 const POLYGON_PERIOD=/^\d{4}-\d{2}\.geojson$/;
 const TTL=60*60*1000, STALE=24*60*60*1000, MAX_BYTES=15*1024*1024;
 type Cached={body:ArrayBuffer;contentType:string;expires:number;staleUntil:number};
 class UpstreamError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
 const cache=new Map<string,Cached>();
 const inflight=new Map<string,Promise<Cached>>();
+/** Solo para pruebas: vacía la caché en memoria del proxy. */
+export function resetHermesCache(){cache.clear();inflight.clear();}
 const headers=(contentType:string,stale=false)=>({'Content-Type':contentType,'Cache-Control':'public, max-age=300, s-maxage=3600','X-Content-Type-Options':'nosniff','X-Hermes-Cache':stale?'stale':'fresh'});
 function jsonError(message:string,status:number){return new Response(JSON.stringify({error:message}),{status,headers:{...headers('application/json; charset=utf-8'),'Cache-Control':'no-store'}});}
 async function load(key:string,fetcher:typeof fetch,accept:string):Promise<Cached>{
@@ -42,6 +46,19 @@ function rewriteLayerUrls(value:unknown,reservoir:string):unknown{
  for(const [key,item] of Object.entries(result))if(key!=='url')result[key]=rewriteLayerUrls(item,reservoir);
  return result;
 }
+/** Reescribe URLs de capas y retira del catálogo los embalses no habilitados. */
+function transformBody(key:string,accept:string,body:ArrayBuffer,reservoir:string):ArrayBuffer{
+ if(accept!=='application/json')return body;
+ if(key.endsWith('/capas.json'))return new TextEncoder().encode(JSON.stringify(rewriteLayerUrls(JSON.parse(new TextDecoder().decode(body)),reservoir))).buffer as ArrayBuffer;
+ if(key==='catalogo.json'||key==='estado.json'){
+  const data=JSON.parse(new TextDecoder().decode(body)) as Record<string,unknown>;
+  const value=data.embalses;
+  if(Array.isArray(value))data.embalses=(value as {id?:unknown}[]).filter(item=>isEnabledReservoir(item?.id));
+  else if(value&&typeof value==='object')data.embalses=Object.fromEntries(Object.entries(value).filter(([id])=>isEnabledReservoir(id)));
+  return new TextEncoder().encode(JSON.stringify(data)).buffer as ArrayBuffer;
+ }
+ return body;
+}
 export async function hermesPublicApi(request:Request,fetcher:typeof fetch=fetch):Promise<Response>{
  const url=new URL(request.url);
  if(request.method!=='GET'&&request.method!=='HEAD')return jsonError('Método no permitido.',405);
@@ -65,14 +82,12 @@ export async function hermesPublicApi(request:Request,fetcher:typeof fetch=fetch
  }else return jsonError('Recurso no disponible.',404);
  try{
   const item=await load(key,fetcher,accept);
-  const body=accept==='application/json'&&key.endsWith('/capas.json')
-    ?new TextEncoder().encode(JSON.stringify(rewriteLayerUrls(JSON.parse(new TextDecoder().decode(item.body)),parts[4]))).buffer
-    :item.body;
+  const body=transformBody(key,accept,item.body,parts[4]);
   return new Response(request.method==='HEAD'?null:body,{status:200,headers:headers(item.contentType)});
  }catch(error){
   const fallback=cache.get(key);
   if(fallback&&fallback.staleUntil>Date.now()){
-   const staleBody=accept==='application/json'&&key.endsWith('/capas.json')?new TextEncoder().encode(JSON.stringify(rewriteLayerUrls(JSON.parse(new TextDecoder().decode(fallback.body)),parts[4]))).buffer:fallback.body;
+   const staleBody=transformBody(key,accept,fallback.body,parts[4]);
    return new Response(request.method==='HEAD'?null:staleBody,{status:200,headers:headers(fallback.contentType,true)});
   }
   if(error instanceof UpstreamError&&error.status===404)return jsonError('Recurso no publicado por HERMES.',404);

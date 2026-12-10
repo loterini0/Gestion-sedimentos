@@ -1,3 +1,4 @@
+import { onlyEnabled } from './reservoir-policy.ts';
 import { membershipInput, uuid, type TeamAdministration } from './admin.ts';
 import type { ScientificRepository } from './scientific-api.ts';
 import { allowed, type Principal } from './access.ts';
@@ -80,7 +81,7 @@ export function createPlatformApi(deps: ApiDependencies) {
         if(!allowed(actor,'manage_users'))throw new ApiError(403,'Esta sección requiere una cuenta administradora.');
         if(!deps.administration)throw new ApiError(503,'La administración aún no está configurada.');
         if(!await deps.consume(`admin:${actor.id}`,request.method==='GET'?60:10,60))throw new ApiError(429,'Demasiados cambios. Espere un minuto.');
-        const registered=deps.science?Array.from(new Map([...await deps.science.catalog(actor.reservoirs),...deps.reservoirs].map(r=>[r.id,r])).values()):deps.reservoirs;
+        const registered=onlyEnabled(deps.science?Array.from(new Map([...await deps.science.catalog(actor.reservoirs),...deps.reservoirs].map(r=>[r.id,r])).values()):deps.reservoirs);
         if(path==='/api/v1/admin/usuarios'&&request.method==='GET'){
           const page=Number(url.searchParams.get('pagina')??0);
           if(!Number.isSafeInteger(page)||page<0||page>1000)throw new ApiError(400,'Página no válida.');
@@ -110,7 +111,7 @@ export function createPlatformApi(deps: ApiDependencies) {
       if (!allowed(user,'view')) throw new ApiError(403,'Cuenta sin acceso.');
       if (!await deps.consume(`api:${user.id}`,60,60)) throw new ApiError(429,'Límite de consultas. Espere un minuto.');
       if (path === '/api/v1/session') return json({user:{id:user.id,email:user.email,role:user.role,can_export:allowed(user,'export'),reservoirs:user.reservoirs},mode:'demo'});
-      if (path === '/api/v1/embalses') {const catalog=deps.science?Array.from(new Map([...await deps.science.catalog(user.reservoirs),...deps.reservoirs].map(r=>[r.id,r])).values()):deps.reservoirs;return json({mode:'demo',items:catalog.filter(item=>allowed(user,'view',item.id))});}
+      if (path === '/api/v1/embalses') {const catalog=deps.science?Array.from(new Map([...await deps.science.catalog(user.reservoirs),...deps.reservoirs].map(r=>[r.id,r])).values()):deps.reservoirs;return json({mode:'demo',items:onlyEnabled(catalog).filter(item=>allowed(user,'view',item.id))});}
       if (!['/api/v1/series','/api/v1/capas','/api/v1/exportar'].includes(path)) throw new ApiError(404,'Recurso no encontrado.');
       const reservoir = url.searchParams.get('embalse') ?? '';
       if (!allowed(user,'view',reservoir) || !reservoir) throw new ApiError(403,'Embalse no autorizado.');

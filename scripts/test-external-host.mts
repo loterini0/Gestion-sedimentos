@@ -1,3 +1,4 @@
+import {READING_CSS} from '../lib/platform/accessibility.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createExternalHost } from '../lib/platform/external-host.ts';
@@ -59,13 +60,19 @@ test('login scripts are valid JavaScript and unconfigured access remains disable
  assert.match(html,/<button id="submit"[^>]*disabled/);
  assert.match(html,/autocomplete="current-password"/);
 });
-test('both palettes meet text contrast 4.5:1 and control/focus contrast 3:1',()=>{
+test('every theme (light, dark and both high-contrast variants) meets text 4.5:1 and control/focus 3:1',()=>{
  function luminance(hex:string){const parts=hex.slice(1).match(/../g)!.map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*parts[0]+.7152*parts[1]+.0722*parts[2];}
- for(const block of APPEARANCE_CSS.matchAll(/:root(?:\[data-theme=(?:light|dark)\])?\{([^}]+)\}/g)){
-  const colors=Object.fromEntries([...block[1].matchAll(/--p-([\w-]+):(#[\da-f]{6})/gi)].map(m=>[m[1],m[2]]));
-  const check=(a:string,b:string,min:number)=>{const x=luminance(colors[a]),y=luminance(colors[b]);assert.ok((Math.max(x,y)+.05)/(Math.min(x,y)+.05)>=min,`${block[0].slice(0,22)} ${a}/${b} below ${min}`);};
-  for(const [a,b] of [['ink','bg'],['ink','surface'],['muted','surface'],['accent','surface'],['accent-ink','accent'],['warning-ink','warning-bg'],['info-ink','info-bg'],['error-ink','error-bg']])check(a,b,4.5);
-  for(const surface of ['bg','surface']){check('control',surface,3);check('focus',surface,3);}
+ const blocks=new Map<string,Record<string,string>>();
+ for(const block of (APPEARANCE_CSS+READING_CSS).matchAll(/(:root(?:\[[^\]]+\])*)\{([^}]+)\}/g)){
+  const colors=Object.fromEntries([...block[2].matchAll(/--([\w-]+):(#[\da-f]{6})\b/gi)].map(m=>[m[1],m[2]]));
+  if('text-primary' in colors||'bg-primary' in colors)blocks.set(block[1],{...blocks.get(block[1]),...colors});
+ }
+ const light=blocks.get(':root')!,dark={...light,...blocks.get(':root[data-theme=dark]')};
+ const themes={light,dark,contrast:{...light,...blocks.get(':root[data-a-contrast=true]')},darkContrast:{...dark,...blocks.get(':root[data-theme=dark][data-a-contrast=true]')}};
+ for(const [name,colors] of Object.entries(themes)){
+  const check=(a:string,b:string,min:number)=>{assert.ok(colors[a]&&colors[b],`${name}: falta --${a} o --${b}`);const x=luminance(colors[a]),y=luminance(colors[b]);assert.ok((Math.max(x,y)+.05)/(Math.min(x,y)+.05)>=min,`${name} --${a}/--${b} below ${min}`);};
+  for(const [a,b] of [['text-primary','bg-primary'],['text-primary','bg-surface'],['text-secondary','bg-surface'],['text-muted','bg-surface'],['text-muted','bg-secondary'],['text-muted','bg-sidebar'],['accent','bg-surface'],['accent','bg-active'],['accent-ink','accent'],['warn-ink','warn-bg'],['bad-ink','bad-bg'],['ok-ink','ok-bg'],['info-ink','info-bg'],['demo-ink','demo-bg']])check(a,b,4.5);
+  for(const surface of ['bg-primary','bg-surface']){check('border-strong',surface,3);check('focus',surface,3);}
  }
 });
 test('public font assets are an exact allowlist; similarly named project files stay private',async()=>{
@@ -102,8 +109,8 @@ test('public charts include only curated synthetic observations and redact all n
  const sample=JSON.parse(match[1]);assert.equal(sample.rows.length,20);assert.ok(sample.rows.every((r:{tipo_dato:string})=>r.tipo_dato==='demo'));assert.ok(sample.rows.every((r:{calidad:string;valor:unknown})=>r.calidad==='valido'||r.valor===null));assert.ok(!html.includes('/api/v1/'));assert.ok(!html.includes('/j2-data/'));assert.match(html,/La imagen de referencia conserva su propia fecha/);
 });
 test('public home loads its photographic reference without shipping the map library or private application bundle',async()=>{
- const html=await(await setup(null).handler(req('/'))).text();assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Abrir el visor de datos/);assert.match(html,/datos publicados de Amaní y Betania/);
- for(const id of ['amani','betania'])assert.match(html,new RegExp('data-live="'+id+'"'));
+ const html=await(await setup(null).handler(req('/'))).text();assert.ok(!html.includes('/muestra/leaflet.js'));assert.ok(!html.includes('/assets/'));assert.match(html,/Abrir el visor de datos/);assert.match(html,/datos publicados del embalse Amaní/);assert.doesNotMatch(html,/betania/i);
+ assert.match(html,/data-live="amani"/);
  for(const section of ['resumen','series','mapa','alertas','bitacora','cuenca'])assert.match(html,new RegExp('href="/explorar#'+section+'"'));
  assert.match(html,/id="equipo"/);assert.match(html,/href="\/login"/);assert.ok(!html.includes('↗'),'internal links use a plain arrow');
 });
@@ -150,4 +157,24 @@ test('public mobile catalog and package reveal only the published sample, withou
   assert.equal(publicSampleApi(new Request('https://example.test/api/public/v1/paquete?embalse=desconocido')).status,404);
   assert.equal(publicSampleApi(new Request('https://example.test/api/public/v1/embalses',{method:'POST'})).status,405);
   assert.equal(publicSampleApi(new Request('https://example.test/api/public/v1/perfiles')).status,404);
+});
+
+test('public explorer offers only Amaní and separates explorer and authenticated modes',async()=>{
+ const html=await(await setup(null).handler(req('/explorar'))).text();
+ assert.doesNotMatch(html,/betania/i);
+ assert.match(html,/<option value="amani">/);
+ assert.match(html,/id="mode-banner"/);
+ assert.match(html,/id="overview-map"/);
+ assert.match(html,/\/api\/public\/v1\/sesion/);
+ assert.match(html,/id="panel-bitacora" data-auth/);
+ assert.match(html,/id="panel-cuenca" data-auth/);
+ assert.match(html,/id="download-polygon"[^>]*data-auth-only/);
+ assert.match(html,/Datos de demostración/);
+});
+
+test('public session probe answers 200 without exposing identity',async()=>{
+ const response=await setup(null).handler(req('/api/public/v1/sesion'));
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{autenticado:false});
+ assert.match(response.headers.get('Cache-Control')??'',/no-store/);
 });

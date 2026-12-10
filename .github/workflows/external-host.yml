@@ -42,7 +42,7 @@ jobs:
       - name: Comprobar el proxy HERMES contra la fuente real
         if: steps.preview.outcome == 'success'
         run: |
-          for path in catalogo estado amani/resumen.json betania/resumen.json; do
+          for path in catalogo estado amani/resumen.json; do
             ok=0
             for i in 1 2 3; do
               code=$(curl -s -o /tmp/hermes.json -w '%{http_code}' "http://127.0.0.1:4173/api/public/v1/hermes/$path")

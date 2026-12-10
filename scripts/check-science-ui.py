@@ -42,20 +42,23 @@ with sync_playwright() as pw:
     page.route(ORIGIN+'/api/public/v1/hermes/**',handler)
     page.route('https://server.arcgisonline.com/**',lambda r:r.fulfill(status=200,content_type='image/png',body=PNG))
     page.route('https://{a,b,c,d}.basemaps.cartocdn.com/**',lambda r:r.fulfill(status=200,content_type='image/png',body=PNG))
+    # Solo Amaní está habilitado: una URL antigua con otro embalse vuelve a Amaní.
     for rid in ['amani','betania']:
         page.goto(ORIGIN+'/hermes?embalse='+rid+'&embed=1#mapa')
+        expect(page.locator('#reservoir')).to_have_value('amani')
         expect(page.get_by_role('heading',name='Observación satelital de embalses')).to_be_visible()
         expect(page.locator('#layer option')).to_have_count(6)
         expect(page.locator('#layer-date option')).to_have_count(2)
         for kind in TYPES:
             page.locator('#layer').select_option(kind)
-            page.wait_for_function("(kind)=>document.querySelector('.leaflet-image-layer')?.src.includes('_'+kind+'.png')",arg=kind)
+            page.wait_for_function("(kind)=>document.querySelector('#map .leaflet-image-layer')?.src.includes('_'+kind+'.png')",arg=kind)
             expect(page.locator('#layer-legend')).to_be_visible()
         page.locator('#layer-date').select_option('2026-11')
-        page.wait_for_function("()=>document.querySelector('.leaflet-image-layer')?.src.includes('2026-11_')")
+        page.wait_for_function("()=>document.querySelector('#map .leaflet-image-layer')?.src.includes('2026-11_')")
         expect(page.locator('#layer-status')).to_contain_text('2026-11')
         expect(page.locator('#map-base')).to_have_value('sat')
-        page.screenshot(path=f'ui-checks/hermes-{rid}-capas.png',full_page=True)
+        page.screenshot(path=f'ui-checks/hermes-{rid}-solicitado-capas.png',full_page=True)
     assert polygon_requests and all('/poligono/2026-11.geojson' in p for p in polygon_requests),polygon_requests
+    assert all('/amani/' in p for p in polygon_requests),polygon_requests
     assert not failures,failures
     browser.close()

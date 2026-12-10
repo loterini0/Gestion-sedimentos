@@ -327,7 +327,10 @@
 .hx-next{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .hx-next>button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px;border:1px solid var(--p-line);border-radius:6px;background:var(--p-surface);color:var(--p-ink);font:inherit;cursor:pointer}
 .hx-next>button:hover{border-color:var(--p-accent)}.hx-next strong{font-size:.875rem;color:var(--p-accent)}.hx-next span{font-size:.75rem;color:var(--p-muted);line-height:1.5}
-.hx-group{display:flex;flex-direction:column;gap:10px}.hx-group h3{font-size:.8125rem;letter-spacing:.8px;text-transform:uppercase;color:var(--p-secondary)}
+.hx-groups{display:flex;flex-wrap:wrap;gap:20px 12px;align-items:stretch}
+.hx-group{display:flex;flex-direction:column;gap:10px;min-width:0}
+.hx-group .hx-indicators{flex:1}
+.hx-group h3{font-size:.8125rem;letter-spacing:.8px;text-transform:uppercase;color:var(--p-secondary)}
 .hx-indicators{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .hx-indicator{display:flex;flex-direction:column;gap:8px;padding:16px;background:var(--p-surface);border:1px solid var(--p-line);border-radius:6px;min-width:0}
 .hx-indicator p{margin:0;font-size:.8125rem;line-height:1.6;color:var(--p-secondary)}.hx-indicator .hx-link{margin-top:auto;align-self:flex-start}

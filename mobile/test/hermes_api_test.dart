@@ -71,6 +71,20 @@ void main() {
     expect(transport.requests, hasLength(1));
   });
 
+
+  test('consulta el GeoJSON mensual por el periodo solicitado', () async {
+    final transport = QueueClient([
+      http.Response(jsonEncode({'type':'FeatureCollection','features':[]}), 200),
+    ]);
+    final client = HermesClient(client: transport, baseUrl: 'https://example.test');
+    addTearDown(client.dispose);
+
+    final result = await client.polygon('amani', '2026-11');
+
+    expect(result['type'], 'FeatureCollection');
+    expect(transport.requests.single.path, '/api/public/v1/hermes/amani/poligono/2026-11.geojson');
+  });
+
   test('rechaza origen no HTTPS', () async {
     final insecure = HermesClient(baseUrl: 'http://example.test');
     addTearDown(insecure.dispose);

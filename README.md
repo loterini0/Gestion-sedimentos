@@ -1,68 +1,73 @@
 # Gestión de sedimentos en embalses
 
-Plataforma de investigación de la Universidad Nacional de Colombia, Sede Manizales, para consultar imágenes satelitales, contornos de agua e indicadores temporales de varios embalses.
+Plataforma de investigación de la Universidad Nacional de Colombia, Sede Manizales, para consultar imágenes satelitales, contornos de agua e indicadores temporales de embalses.
 
-**Web:** https://gesti-n-sedimentos.jloteror.workers.dev/ · **Código de entrega:** rama `main`.
+**Web:** https://gesti-n-sedimentos.jloteror.workers.dev/ · **Repositorio:** `loterini0/Gestion-sedimentos`
 
 ## Qué contiene
 
-- Web institucional con catálogo público, visor, series y espacio privado del equipo.
-- Aplicación Android en Flutter con muestra local, catálogo del servicio, acceso autorizado y exportación CSV según permisos.
-- API en Cloudflare Workers. Supabase valida identidad, permisos, cuotas y auditoría.
-- Panel web de administración para crear cuentas por enlace de activación, asignar embalses y revocar permisos, sin registro público.
-- Recepción privada de productos por embalse, mes y versión; preparación Python, comprobación de archivos y consulta de las entregas habilitadas en web y Android.
+- Portal institucional y explorador de resultados científicos.
+- Visor web integrado con los productos publicados por Óscar mediante HERMES API v1.
+- Cliente Android nativo que consume la misma API pública a través del proxy de Cloudflare.
+- Consulta de Amaní y Betania, con selector de seis capas: RGB, NDWI, NDTI, NDCI, SST estimado y clasificador RF.
+- Mapas base satelital y claro, control de opacidad, contorno de agua, dominio JRC, cuenca y marcador de presa cuando están publicados.
+- Series mensuales y por escena, alertas, bitácora, clasificación y metadatos de calidad cuando existen en la fuente.
+- Espacio privado del equipo con autenticación, permisos por embalse y administración de usuarios; no existe registro público.
+- Recepción privada de productos propios por embalse, mes y versión.
 
-Amaní es la única muestra disponible. La imagen Sentinel-2 del 6 de agosto de 2021 es observada, el contorno es provisional y las series son ficticias. Los productos de Óscar siguen pendientes. NDTI y B04/B03 son indicadores relativos sin calibrar; no expresan mg/L, NTU ni cantidad de sedimentos.
+## Fuente científica e interpretación
 
-## Cuando lleguen los datos
+Los resultados consultados en el explorador proceden de HERMES API v1. La plataforma no sustituye ni recalcula los productos publicados por la fuente. La capa NDTI y NDCI son indicadores relativos sin calibrar; no expresan mg/L ni NTU. SST se presenta como estimado sin calibrar. NDWI apoya la delimitación del agua. Los registros marcados como `no_valido` no se deben tratar como mediciones válidas. La interfaz conserva fechas, unidades, fuente y calidad disponibles en los metadatos.
 
-Use las [plantillas vacías](examples/recepcion/README.md) y la [guía de recepción](docs/RECEPCION_PRODUCTOS.md). Puede comenzar con un solo mes y una serie, sin esperar todas las capas. Desde **Administración → Recepción de productos** se cargan los archivos, se comprueban y se habilita su consulta privada. **Productos recibidos** mantiene un estado pendiente hasta que exista una entrega habilitada; no cambia la demostración pública.
+La muestra local de Amaní se conserva en el catálogo como **demostración independiente**; no se utiliza como reemplazo silencioso de datos científicos publicados. Los productos recibidos por el espacio privado también se mantienen separados de la API pública.
 
 ## Ejecutar la web
 
-Node.js 24 y npm:
+Requiere Node.js 24 y npm:
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Abra la URL local que indique Wrangler. La consulta pública funciona sin Supabase. El acceso privado requiere las variables de servidor descritas en [despliegue](deploy/cloudflare/README.md).
+Para compilar y desplegar el Worker:
 
 ```bash
-npm run build
+npm run build:external
 npm run deploy:external
 ```
 
-El último comando despliega en su cuenta de Cloudflare; requiere acceso autorizado. El sitio funciona fuera de ChatGPT.
+El despliegue requiere acceso autorizado a Cloudflare. Consulte [configuración, secretos y pruebas de producción](deploy/cloudflare/README.md).
 
 ## Android
 
-[Instalación, compilación y servicios de Flutter](mobile/README.md). La acción **Plataforma web y Android** genera una APK ARM64 de prueba y capturas de revisión. Los artefactos privados duran 14 días; descargue la APK para conservar la entrega. La firma de producción sigue pendiente.
+La aplicación Flutter es un cliente nativo. Consulte [instalación, compilación y servicios](mobile/README.md). La compilación de prueba genera una APK ARM64; la firma estable para distribución institucional requiere un almacén de claves custodiado por el equipo.
+
+```bash
+python -m pip install -r mobile/requirements-build.txt
+python3 mobile/build.py
+```
+
+## Validación
+
+```bash
+npm test
+npx tsc --noEmit --project tsconfig.external.json
+npm run build:external
+```
+
+Las acciones de GitHub ejecutan pruebas de contrato, comprobaciones de interfaz web y compilación Android. La acción de despliegue en Cloudflare comprueba después de publicar la portada, los resúmenes de ambos embalses, los seis tipos de imagen y el GeoJSON mensual. Estas verificaciones técnicas no reemplazan la revisión científica ni las pruebas de instalación en dispositivos físicos.
 
 ## Organización
 
 | Carpeta | Contenido |
 | --- | --- |
 | `app/plataforma`, `components/j3` | Interfaz web del equipo |
-| `lib/platform` | Contratos, API, permisos y páginas públicas |
-| `mobile` | Aplicación Flutter, pruebas y puente Android |
-| `deploy/cloudflare` | Worker y configuración del alojamiento actual |
-| `public` | Fuentes y datos de demostración seleccionados |
-| `j3/supabase` | Esquema y comprobaciones de la base de datos |
-| `docs` | Arquitectura, integración y guía de entrega actuales |
-| `j2`, `api`, `j3/worker` | Evidencias y referencias de etapas anteriores |
+| `lib/platform` | Contratos, API, permisos, proxy HERMES y páginas públicas |
+| `mobile` | Aplicación Android Flutter |
+| `deploy/cloudflare` | Worker y configuración del alojamiento |
+| `public` | Fuentes y muestras públicas seleccionadas |
+| `j3/supabase` | Esquema y comprobaciones de base de datos |
+| `docs` | Arquitectura, integración y guía de entrega |
 
-Los nombres J2/J3 se conservan para trazabilidad técnica; no son apartados del producto. Las referencias anteriores no sustituyen el despliegue de `deploy/cloudflare`.
-
-## Validar
-
-```bash
-npm test
-npx tsc --noEmit --project tsconfig.external.json
-npm run build
-```
-
-La integración continua también prueba la web en navegador, accesibilidad automática y Flutter. Estas comprobaciones no equivalen a certificación de accesibilidad ni reemplazan las pruebas en teléfonos físicos.
-
-[Guía de entrega](docs/ENTREGA.md) · [Administración del equipo](docs/ADMINISTRACION.md) · [Arquitectura y servicios](docs/ARQUITECTURA.md) · [Integración con Óscar](docs/INTEGRACION_DATOS.md).
+[Guía de entrega](docs/ENTREGA.md) · [Administración](docs/ADMINISTRACION.md) · [Arquitectura](docs/ARQUITECTURA.md) · [Integración HERMES](docs/INTEGRACION_HERMES.md).

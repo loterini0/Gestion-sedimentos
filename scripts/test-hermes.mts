@@ -34,4 +34,43 @@ test('HERMES layer manifests rewrite only known PNG assets to same-origin proxy 
  assert.equal(value.capas[1].url,'https://evil.invalid/x.png');
 });
 
-test('HERMES dashboard is public and documents scientific quality rules',()=>{const html=hermesDashboardHtml();assert.match(html,/Observación satelital de embalses/);assert.match(html,/Estimado, sin calibrar/);assert.match(html,/r\.tipo_dato==='estimado_no_calibrado'/);assert.match(html,/Los registros no válidos no se grafican/);assert.match(html,/Dashboard HERMES completo/);assert.match(html,/query.get\('embalse'\)/);assert.match(html,/query.get\('embed'\)/);assert.match(html,/poligonos\.json/);});
+test('HERMES dashboard is public and documents scientific quality rules',()=>{const html=hermesDashboardHtml();assert.match(html,/Observación satelital de embalses/);assert.match(html,/Estimado, sin calibrar/);assert.match(html,/r\.tipo_dato==='estimado_no_calibrado'/);assert.match(html,/Los registros no válidos no se grafican/);assert.match(html,/Dashboard HERMES completo/);assert.match(html,/query.get\('embalse'\)/);assert.match(html,/query.get\('embed'\)/);assert.match(html,/poligonos\.json/);assert.doesNotMatch(html,/No fue posible consultar HERMES \('\+r\.status\+\)/);});
+
+test('HERMES proxy retries transient upstream failures before returning an error',async()=>{
+ let calls=0;
+ const fetcher=(async()=>{calls++;return calls<3?new Response('busy',{status:503}):Response.json({esquema:'hermes-api/v1',embalses:[]});}) as typeof fetch;
+ const response=await hermesPublicApi(request('betania/resumen.json'),fetcher);
+ assert.equal(response.status,200);assert.equal(calls,3);
+});
+
+test('HERMES proxy serves only monthly polygon GeoJSON paths from the reservoir index',async()=>{
+ let fetched='';
+ const fetcher=(async(input)=>{fetched=String(input);return Response.json({type:'FeatureCollection',features:[]});}) as typeof fetch;
+ const response=await hermesPublicApi(request('amani/poligono/2026-11.geojson'),fetcher);
+ assert.equal(response.status,200);
+ assert.match(fetched,/amani\/poligonos\/2026-11\.geojson$/);
+ assert.equal((await response.json() as {type:string}).type,'FeatureCollection');
+ assert.equal((await hermesPublicApi(request('amani/poligono/../../secret.geojson'),fetcher)).status,404);
+});
+
+test('HERMES proxy supports every published PNG layer type',async()=>{
+ const types=['rgb','ndwi','ndti','ndci','sst','rf'];
+ const paths:string[]=[];
+ const fetcher=(async(input)=>{
+  const url=new URL(String(input));paths.push(url.pathname);
+  if(url.pathname.endsWith('/capas.json')){
+   return new Response(JSON.stringify({capas:types.map(capa=>({capa,url:'betania/capas/2026-11_'+capa+'.png'}))}),{headers:{'Content-Type':'application/json'}});
+  }
+  return new Response(new Uint8Array([137,80,78,71]),{headers:{'Content-Type':'image/png'}});
+ }) as typeof fetch;
+ const manifest=await hermesPublicApi(request('betania/capas.json'),fetcher);
+ const value=await manifest.json() as {capas:{capa:string;url:string}[]};
+ assert.deepEqual(value.capas.map(x=>x.capa).sort(),types.slice().sort());
+ for(const layer of value.capas){
+  const assetUrl=new URL(layer.url,'https://example.test');
+  const response=await hermesPublicApi(new Request(assetUrl),fetcher);
+  assert.equal(response.status,200,layer.capa);
+  assert.equal(response.headers.get('content-type'),'image/png');
+ }
+ assert.equal(paths.length,types.length+1);
+});

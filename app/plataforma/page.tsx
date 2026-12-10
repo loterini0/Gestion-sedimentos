@@ -60,6 +60,12 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
     try{await navigator.clipboard.writeText(url.href);setShareStatus('Enlace copiado. Solo pueden abrirlo las cuentas autorizadas.');}
     catch{setShareStatus('La consulta está guardada en la dirección de esta página. Puede copiarla desde su navegador.');}
   }
+  const currentSession=useCallback(async(signal?:AbortSignal)=>{
+    const response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store',signal});
+    const body=await response.json() as {error:string;user:Session};
+    if(!response.ok)throw Error(body.error);
+    return body.user;
+  },[]);
   async function teamData(signal?:AbortSignal,preferred?:string|null){
       const response=await fetch('/api/v1/session',{credentials:'same-origin',cache:'no-store',signal});const body=await response.json() as {error:string;user:Session};if(!response.ok)throw Error(body.error);
       const nextSession=body.user as Session;
@@ -81,10 +87,9 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
   useEffect(()=>{
     if(!externalHost)return;
     const controller=new AbortController();datasetRequest.current=controller;
-    const query=new URLSearchParams(window.location.search);
-    teamData(controller.signal,query.get('embalse')).then(data=>{if(!controller.signal.aborted)applyDataset(data,query.get('mes')??undefined);}).catch(()=>{if(!controller.signal.aborted)window.location.replace('/login');});
+    currentSession(controller.signal).then(user=>{if(!controller.signal.aborted){setSession(user);setDatasetBusy(false);}}).catch(()=>{if(!controller.signal.aborted)window.location.replace('/login');});
     return()=>{controller.abort();datasetRequest.current?.abort();};
-  },[externalHost,applyDataset]);
+  },[externalHost,currentSession]);
   async function changeReservoir(id:string){
     if(!reservoirs.some(r=>r.id===id)||id===reservoirId)return;
     datasetRequest.current?.abort();const controller=new AbortController();datasetRequest.current=controller;setDatasetBusy(true);setError('');
@@ -96,13 +101,26 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
     try{
       const response=await fetch('/api/v1/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
       const body=await response.json() as {error:string};if(!response.ok)throw Error(body.error);
-      const data=await teamData();applyDataset(data,date);setPassword('');setShowLogin(false);
+      if(externalHost){setSession(await currentSession());setDatasetBusy(false);}else{const data=await teamData();applyDataset(data,date);}setPassword('');setShowLogin(false);
     }catch(e){setError(e instanceof Error?e.message:'No se pudo iniciar sesión.');}finally{setBusy(false);}
   }
   async function logout(){try{const response=await fetch('/api/v1/logout',{method:'POST',credentials:'same-origin'});if(!response.ok)throw Error();setSession(null);setRows(demo);setPassword('');setError('');if(externalHost)window.location.replace('/');}catch{setError('No se pudo cerrar la sesión. Inténtelo de nuevo.');}}
   async function download(){
     setError('');try{const response=await fetch(`/api/v1/exportar?embalse=${encodeURIComponent(reservoirId)}&variable=${variable}`,{credentials:'same-origin'});if(!response.ok){const body=await response.json() as {error:string;user:Session};throw Error(body.error);}const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`${reservoirId}-${variable}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(e instanceof Error?e.message:'Error de descarga.');}
   }
+  // En el host de producción, la consulta principal consume los productos publicados
+  // por HERMES API v1. El espacio de administración permanece autenticado.
+  if(externalHost && session && (tab !== 'admin' || session.role !== 'administrador')) return <main style={{minHeight:'100vh',background:'#f8fafc',color:'#0f172a'}}>
+    <header style={{minHeight:64,padding:'12px 20px',display:'flex',alignItems:'center',justifyContent:'space-between',gap:16,borderBottom:'1px solid #e2e8f0',background:'#fff'}}>
+      <div><strong>Gestión de sedimentos</strong><div style={{fontSize:12,color:'#475569'}}>Observación de embalses · UNAL Manizales · Fuente: HERMES API v1</div></div>
+      <div style={{display:'flex',gap:12,alignItems:'center'}}>{session.role==='administrador'&&<button type="button" onClick={()=>navigate('admin')}>Administración</button>}<button type="button" onClick={logout}>Cerrar sesión</button></div>
+    </header>
+    <iframe title="Resultados científicos de embalses" src="/hermes?embalse=amani&embed=1#panorama" style={{display:'block',width:'100%',height:'calc(100vh - 65px)',border:0}} />
+  </main>;
+  if(externalHost && session && session.role === 'administrador' && tab === 'admin') return <main style={{minHeight:'100vh',padding:24,background:'#f8fafc',color:'#0f172a'}}>
+    <header style={{display:'flex',justifyContent:'space-between',gap:12,marginBottom:24}}><strong>Administración · Gestión de sedimentos</strong><div style={{display:'flex',gap:12}}><button type="button" onClick={()=>navigate('map')}>Volver a resultados</button><button type="button" onClick={logout}>Cerrar sesión</button></div></header>
+    <TeamAdministrationPanel/><DeliveryAdministrationPanel/>
+  </main>;
   return <div className="platform">
     <a className="p-skip" href="#contenido">Saltar al contenido</a>
     <aside className="p-sidebar" aria-label="Navegación y cuenta">

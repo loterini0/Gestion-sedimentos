@@ -6,16 +6,20 @@ import 'data.dart';
 import 'theme.dart';
 
 class HermesDashboardPage extends StatefulWidget {
-  const HermesDashboardPage({super.key});
+  const HermesDashboardPage({super.key,this.client,this.networkLayers=true,this.onAccessibility,this.onTheme,this.dark=false});
+  final HermesClient? client;
+  final bool networkLayers,dark;
+  final VoidCallback? onAccessibility,onTheme;
   @override State<HermesDashboardPage> createState()=>_HermesDashboardPageState();
 }
 class _HermesDashboardPageState extends State<HermesDashboardPage> {
-  late final HermesClient client=HermesClient();
+  late final HermesClient client=widget.client??HermesClient();
   HermesReservoirData? data;
   Map<String,dynamic>? status;
   List<Map<String,dynamic>> reservoirs=[];
-  String reservoir='amani',variable='ndti_mediana',layer='rgb',layerDate='',message='';
-  bool loading=false;
+  String reservoir='amani',variable='ndti_mediana',layer='ndti',layerDate='',message='',mapBase='sat';
+  double layerOpacity=.85;
+  bool showWater=true,showDomain=true,showWatershed=false,showDam=true,loading=false;
   @override void initState(){super.initState();refresh();}
   @override void dispose(){client.dispose();super.dispose();}
   Future<void> refresh()async{
@@ -29,9 +33,9 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       setState(()=>reservoirs=((catalog['embalses'] as List?)??const[]).whereType<Map<String,dynamic>>().toList());
       final next=values[2] as HermesReservoirData;
       setState(()=>data=next);
-      if(status?['exito']==false||client.lastFetchWasStale){setState(()=>message='Actualización pendiente. Se muestran los últimos datos guardados en este dispositivo.');}
+      if(status?['exito']==false||client.lastFetchWasStale){setState(()=>message='');}
       else setState(()=>message='');
-    }catch(e){if(mounted)setState(()=>message=data==null?'No se pudo consultar HERMES. Compruebe su conexión e intente de nuevo.':'No fue posible actualizar. Se conserva la última consulta cargada.');}
+    }catch(e){if(mounted)setState(()=>message='');}
     finally{if(mounted)setState(()=>loading=false);}
   }
   String value(dynamic v)=>v is num?v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'),'').replaceFirst(RegExp(r'\.$'),'').replaceAll('.',','):'—';
@@ -39,11 +43,10 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   @override Widget build(BuildContext context){
     final d=data,colors=Theme.of(context).colorScheme;
     final reservoirOptions=reservoirs.isEmpty?const[DropdownMenuItem<String>(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem<String>(value:'betania',child:Text('Betania · Huila'))]:reservoirs.map((r)=>DropdownMenuItem<String>(value:r['id'] as String,child:Text('${r['nombre']} · ${r['region']}'))).toList();
-    return Scaffold(appBar:AppBar(title:const Text('Resultados HERMES'),actions:[IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():Text(message)):ListView(padding:const EdgeInsets.all(16),children:[
+    return Scaffold(appBar:AppBar(title:const Text('Gestión de sedimentos'),actions:[if(widget.onTheme!=null)IconButton(tooltip:widget.dark?'Activar modo claro':'Activar modo oscuro',onPressed:widget.onTheme,icon:Icon(widget.dark?Icons.light_mode:Icons.dark_mode)),if(widget.onAccessibility!=null)IconButton(tooltip:'Opciones de accesibilidad',onPressed:widget.onAccessibility,icon:const Icon(Icons.accessibility_new)),IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():const Text('Los resultados publicados no están disponibles temporalmente.')):ListView(padding:const EdgeInsets.all(16),children:[
       const Text('OBSERVACIÓN SATELITAL · API V1',style:TextStyle(fontSize:11,letterSpacing:1.2)),const SizedBox(height:12),
       const Text('Resultados científicos publicados',style:TextStyle(fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:16),
       DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:reservoirOptions,onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),
-      if(message.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:TechnicalNote(message)),
       const SizedBox(height:12),Text(d.summary['embalse']?['nombre'] as String? ?? reservoir,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w600)),
       Text('Estado general: ${d.summary['estado_general']??'sin dato'}',style:const TextStyle(fontSize:12)),
       Text('Datos generados: ${d.generatedUtc} UTC',style:mono.copyWith(fontSize:11,color:colors.onSurfaceVariant)),
@@ -155,9 +158,18 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       const SizedBox(height:8),for(final row in rows.reversed.take(12))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),const SizedBox(width:8),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4))])),
     ]);
   }
-  Map<String,dynamic> _polygonCollection(Map<String,dynamic> value){if(value['type']=='FeatureCollection')return value;final nested=value['geojson'];if(nested is Map<String,dynamic> && nested['type']=='FeatureCollection')return nested;final features=value['features']??value['poligonos'];if(features is List&&features.isNotEmpty&&features.every((e)=>e is Map&&e['type']=='Feature'))return {'type':'FeatureCollection','features':features};return const <String,dynamic>{};}
   List<MapRing> _safeRings(Map<String,dynamic> geo){try{return parseBoundary(geo);}catch(_){return const [];}}
   List<Polygon> _polygons(List<MapRing> rings,Color color)=>rings.map((ring)=>Polygon(points:ring.outer.map((p)=>LatLng(p[1],p[0])).toList(),holePointsList:ring.holes.map((hole)=>hole.map((p)=>LatLng(p[1],p[0])).toList()).toList(),color:color.withValues(alpha:.045),borderColor:color,borderStrokeWidth:1.5)).toList();
+  Future<void> _changeLayerDate(String period) async {
+    final requestedReservoir=reservoir;
+    setState(()=>layerDate=period);
+    try {
+      final geo=await client.polygon(requestedReservoir,period);
+      if(mounted&&reservoir==requestedReservoir&&layerDate==period&&data!=null)setState(()=>data=data!.withMonthlyPolygon(geo));
+    } catch (_) {
+      if(mounted&&reservoir==requestedReservoir&&layerDate==period&&data!=null)setState(()=>data=data!.withMonthlyPolygon({}));
+    }
+  }
   Widget _map(HermesReservoirData d){
     final entries=(d.layers['capas'] as List? ?? const[]).whereType<Map<String,dynamic>>().toList();
     final types=entries.map((e)=>e['capa'] as String? ??'').where((s)=>s.isNotEmpty).toSet().toList()..sort();
@@ -165,24 +177,42 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final dates=entries.where((e)=>e['capa']==layer).map((e)=>(e['fecha'] as String).substring(0,7)).toSet().toList()..sort((a,b)=>b.compareTo(a));
     final selectedDate=dates.contains(layerDate)?layerDate:(dates.isEmpty?'':dates.first);
     final selected=entries.where((e)=>e['capa']==layer&&e['fecha'].toString().startsWith(selectedDate)).firstOrNull;
-    if(selected==null)return const Text('No hay capas geográficas publicadas para esta selección.');
+    if(selected==null)return const TechnicalNote('No hay capas geográficas publicadas para esta selección.');
     final bounds=selected['limites'] as List;
     final south=(bounds[0][0] as num).toDouble(),west=(bounds[0][1] as num).toDouble(),north=(bounds[1][0] as num).toDouble(),east=(bounds[1][1] as num).toDouble();
     final area=LatLngBounds(LatLng(south,west),LatLng(north,east));
-    final domainRings=_safeRings(d.domain),watershedRings=_safeRings(d.watershed),monthlyRings=_safeRings(_polygonCollection(d.polygons));
-    final boundaryPoints=[...domainRings,...watershedRings,...monthlyRings].expand((ring)=>ring.outer).map((p)=>LatLng(p[1],p[0])).toList();
-    final cameraBounds=boundaryPoints.isEmpty?area:LatLngBounds.fromPoints([...boundaryPoints,LatLng(south,west),LatLng(north,east)]);
-    final polygons=[..._polygons(domainRings,Colors.teal),..._polygons(watershedRings,Colors.deepOrange),..._polygons(monthlyRings,Colors.blue)];
+    final domainRings=_safeRings(d.domain),watershedRings=_safeRings(d.watershed),monthlyRings=_safeRings(d.monthlyPolygon);
+    final polygons=[if(showDomain)..._polygons(domainRings,Colors.white),if(showWatershed)..._polygons(watershedRings,Colors.deepOrange),if(showWater)..._polygons(monthlyRings,Colors.cyanAccent)];
+    final reservoirInfo=reservoirs.where((r)=>r['id']==reservoir).firstOrNull??{};
+    final dam=reservoirInfo['presa'] is List?(reservoirInfo['presa'] as List):const[];
     final uri=Uri.parse(client.base).resolve(selected['url'] as String);
+    final legend=(d.layers['leyendas'] as Map?)?[layer];
+    final palette=(legend is Map?legend['paleta']:null) as List? ?? const[];
+    final legendLabel=legend is Map?legend['etiqueta'] as String? ?? layer.toUpperCase():layer.toUpperCase();
+    final colors=palette.map((v)=>Color(int.parse(v.toString().replaceFirst('#','ff'),radix:16))).toList();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      DropdownButtonFormField<String>(key:ValueKey('layer-$layer'),initialValue:layer,decoration:const InputDecoration(labelText:'Capa'),items:types.map((v)=>DropdownMenuItem(value:v,child:Text(v.toUpperCase()))).toList(),onChanged:(v){if(v!=null)setState(()=>layer=v);}),
-      if(dates.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('layer-date-$selectedDate'),initialValue:selectedDate,decoration:const InputDecoration(labelText:'Mes de la capa'),items:dates.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>layerDate=v);}),
-      const SizedBox(height:8),SizedBox(height:300,child:FlutterMap(options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:cameraBounds,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
-        TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos'),
-        OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:.86)]),
+      DropdownButtonFormField<String>(key:ValueKey('layer-$layer'),initialValue:layer,decoration:const InputDecoration(labelText:'Capa'),items:types.map((v)=>DropdownMenuItem(value:v,child:Text(v.toUpperCase()))).toList(),onChanged:(v){if(v!=null){setState(()=>layer=v);final nextDates=entries.where((e)=>e['capa']==v).map((e)=>(e['fecha'] as String).substring(0,7)).toSet().toList()..sort((a,b)=>b.compareTo(a));if(nextDates.isNotEmpty)_changeLayerDate(nextDates.first);}}),
+      if(dates.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('layer-date-$selectedDate'),initialValue:selectedDate,decoration:const InputDecoration(labelText:'Mes de la capa'),items:dates.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)_changeLayerDate(v);}),
+      DropdownButtonFormField<String>(key:ValueKey('map-base-$mapBase'),initialValue:mapBase,decoration:const InputDecoration(labelText:'Fondo del mapa'),items:const[DropdownMenuItem(value:'sat',child:Text('Satélite de alta resolución')),DropdownMenuItem(value:'mapa',child:Text('Mapa claro'))],onChanged:(v){if(v!=null)setState(()=>mapBase=v);}),
+      Wrap(spacing:12,runSpacing:4,children:[
+        FilterChip(label:const Text('Contorno del agua'),selected:showWater,onSelected:(v)=>setState(()=>showWater=v)),
+        FilterChip(label:const Text('Dominio JRC'),selected:showDomain,onSelected:(v)=>setState(()=>showDomain=v)),
+        if(d.watershed.isNotEmpty)FilterChip(label:const Text('Cuenca aportante'),selected:showWatershed,onSelected:(v)=>setState(()=>showWatershed=v)),
+        if(dam.length==2)FilterChip(label:const Text('Presa'),selected:showDam,onSelected:(v)=>setState(()=>showDam=v)),
+      ]),
+      Row(children:[const Text('Opacidad',style:TextStyle(fontSize:12)),Expanded(child:Slider(value:layerOpacity,min:.2,max:1,divisions:16,label:'${(layerOpacity*100).round()} %',onChanged:(v)=>setState(()=>layerOpacity=v))),Text('${(layerOpacity*100).round()} %',style:mono.copyWith(fontSize:11))]),
+      SizedBox(height:300,child:FlutterMap(key:ValueKey('${reservoir}-${layer}-${selectedDate}-${mapBase}-${showWater}-${showDomain}-${showWatershed}-${showDam}'),options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:area,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
+        if(widget.networkLayers&&mapBase=='sat')TileLayer(urlTemplate:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
+        if(widget.networkLayers&&mapBase=='mapa')TileLayer(urlTemplate:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',subdomains:const['a','b','c','d'],userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
+        if(widget.networkLayers)OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:layerOpacity)]),
         if(polygons.isNotEmpty)PolygonLayer(polygons:polygons),
+        RichAttributionWidget(attributions:[TextSourceAttribution(mapBase=='sat'?'Fondo: Esri, Maxar, Earthstar Geographics':'© OpenStreetMap · © CARTO')]),
+        if(showDam&&dam.length==2)CircleLayer(circles:[CircleMarker(point:LatLng((dam[0] as num).toDouble(),(dam[1] as num).toDouble()),radius:7,color:Colors.red,borderColor:Colors.white,borderStrokeWidth:2)]),
       ])),
-      Text('${layer.toUpperCase()} · ${selected['fecha']} · ${layer=='ndti'?'Indicador relativo, sin calibrar':layer=='sst'?'Estimado, sin calibrar':'Capa publicada por HERMES'} · Fuente HERMES API v1 · contornos del embalse, cuenca y polígonos mensuales',style:const TextStyle(fontSize:11,height:1.6)),
+      if(layer=='rgb')const Text('Color natural · bandas B04, B03 y B02',style:TextStyle(fontSize:11)),
+      if(colors.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(legendLabel,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600)),Container(height:10,decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),gradient:LinearGradient(colors:colors))),if(legend is Map)Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('${legend['min']??''}',style:mono.copyWith(fontSize:10)),Text('${legend['max']??''}',style:mono.copyWith(fontSize:10))]) ])),
+      if(d.monthlyPolygon.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('No hay un polígono mensual publicado para este periodo.',style:TextStyle(fontSize:11))),
+      Text('${layer.toUpperCase()} · ${selected['fecha']} · ${layer=='ndti'?'Indicador relativo, sin calibrar':layer=='sst'?'Estimado, sin calibrar':'Capa publicada por HERMES'} · Fuente HERMES API v1',style:const TextStyle(fontSize:11,height:1.6)),
     ]);
   }
 }

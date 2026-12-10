@@ -24,7 +24,12 @@ class HermesClient {
   bool _validPayload(String path, dynamic value) {
     if (value is! Map<String, dynamic>) return false;
     final geo = path.endsWith('.geojson') || (path.endsWith('/poligonos.json') && value['type'] == 'FeatureCollection');
-    return geo ? value['type'] == 'FeatureCollection' : value['esquema'] == 'hermes-api/v1';
+    if (geo) return value['type'] == 'FeatureCollection';
+    if (value.containsKey('esquema') && value['esquema'] != 'hermes-api/v1') return false;
+    if (path.endsWith('/resumen.json')) return value['embalse'] is Map<String, dynamic>;
+    if (path.endsWith('/serie_mensual.json') || path.endsWith('/serie_escena.json')) return value['registros'] is List;
+    if (path.endsWith('/capas.json')) return value['capas'] is List;
+    return true;
   }
   Future<Map<String, dynamic>> _json(String path) async {
     final now = DateTime.now();
@@ -82,12 +87,23 @@ class HermesClient {
   }
   Future<Map<String, dynamic>> status() => _json('/api/public/v1/hermes/estado');
   Future<Map<String, dynamic>> catalog() => _json('/api/public/v1/hermes/catalogo');
+  Future<Map<String,dynamic>> polygon(String id,String period) {
+    if (!const {'amani','betania'}.contains(id) || !RegExp(r'^\d{4}-\d{2}$').hasMatch(period)) {
+      throw const FormatException('Periodo de polígono no válido.');
+    }
+    return _json('/api/public/v1/hermes/'+id+'/poligono/'+period+'.geojson');
+  }
   Future<HermesReservoirData> reservoir(String id) async {
     if (!const {'amani', 'betania'}.contains(id)) throw const FormatException('Embalse HERMES no reconocido.');
     final values = await Future.wait([_json('/api/public/v1/hermes/' + id + '/resumen.json'), _json('/api/public/v1/hermes/' + id + '/serie_mensual.json').catchError((_) => <String,dynamic>{'registros': <dynamic>[]}), _json('/api/public/v1/hermes/' + id + '/alertas.json').catchError((_) => <String,dynamic>{'activas': <dynamic>[], 'historico': <dynamic>[]}), _json('/api/public/v1/hermes/' + id + '/capas.json').catchError((_) => <String,dynamic>{'capas': <dynamic>[]})]);
     Future<Map<String,dynamic>> optional(String name) async { try { return await _json('/api/public/v1/hermes/' + id + '/' + name); } catch (_) { return <String,dynamic>{}; } }
     final extra = await Future.wait([optional('serie_escena.json'), optional('bitacora.json'), optional('clasificador.json'), optional('cuenca_bosque.json'), optional('dominio.geojson'), optional('cuenca.geojson'), optional('poligonos.json')]);
-    return HermesReservoirData(summary: values[0], monthly: values[1], alerts: values[2], layers: values[3], scenes: extra[0], log: extra[1], classifier: extra[2], forest: extra[3], domain: extra[4], watershed: extra[5], polygons: extra[6]);
+    final polygonEntries=((extra[6]['poligonos'] as List?)??const[]).whereType<Map<String,dynamic>>().where((item)=>item['calidad']!='no_valido'&&item['periodo_id'] is String).toList();
+    final layerDates=((values[3]['capas'] as List?)??const[]).whereType<Map<String,dynamic>>().map((item)=>item['fecha'] is String?(item['fecha'] as String).substring(0,7):'').where((period)=>period.isNotEmpty).toSet().toList()..sort((a,b)=>b.compareTo(a));
+    final selectedPolygon=polygonEntries.where((item)=>item['periodo_id']==(layerDates.isEmpty?'':layerDates.first)).firstOrNull;
+    Map<String,dynamic> monthlyPolygon={};
+    if(selectedPolygon!=null){try{monthlyPolygon=await polygon(id,selectedPolygon['periodo_id'] as String);}catch(_){}}
+    return HermesReservoirData(summary: values[0], monthly: values[1], alerts: values[2], layers: values[3], scenes: extra[0], log: extra[1], classifier: extra[2], forest: extra[3], domain: extra[4], watershed: extra[5], polygons: extra[6], monthlyPolygon: monthlyPolygon);
   }
   void clearCache() => _cache.clear();
   void dispose() => _http.close();
@@ -95,8 +111,9 @@ class HermesClient {
 class _CacheEntry { final Map<String, dynamic> value; final DateTime expires; const _CacheEntry(this.value, this.expires); }
 class HermesException implements Exception { final String message; const HermesException(this.message); @override String toString() => message; }
 class HermesReservoirData {
-  final Map<String, dynamic> summary, monthly, alerts, layers, scenes, log, classifier, forest, domain, watershed, polygons;
-  const HermesReservoirData({required this.summary, required this.monthly, required this.alerts, required this.layers, required this.scenes, required this.log, required this.classifier, required this.forest, required this.domain, required this.watershed, required this.polygons});
+  final Map<String, dynamic> summary, monthly, alerts, layers, scenes, log, classifier, forest, domain, watershed, polygons, monthlyPolygon;
+  const HermesReservoirData({required this.summary, required this.monthly, required this.alerts, required this.layers, required this.scenes, required this.log, required this.classifier, required this.forest, required this.domain, required this.watershed, required this.polygons, required this.monthlyPolygon});
+  HermesReservoirData withMonthlyPolygon(Map<String,dynamic> value)=>HermesReservoirData(summary:summary,monthly:monthly,alerts:alerts,layers:layers,scenes:scenes,log:log,classifier:classifier,forest:forest,domain:domain,watershed:watershed,polygons:polygons,monthlyPolygon:value);
   String get reservoirId => summary['embalse']?['id'] as String? ?? '';
   String get generatedUtc => summary['generado_utc'] as String? ?? '';
   String get latestSceneDate => summary['ultima_escena']?['fecha'] as String? ?? '';

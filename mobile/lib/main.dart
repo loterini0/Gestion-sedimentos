@@ -17,8 +17,9 @@ class _SedimentosAppState extends State<SedimentosApp> {
   @override Widget build(BuildContext context)=>MaterialApp(title:'Gestión de sedimentos',debugShowCheckedModeBanner:false,
     theme:scientificTheme(Brightness.light,highContrast:contrast),darkTheme:scientificTheme(Brightness.dark,highContrast:contrast),themeMode:dark?ThemeMode.dark:ThemeMode.light,
     builder:(context,child){final media=MediaQuery.of(context),system=media.textScaler.scale(1);return MediaQuery(data:media.copyWith(textScaler:TextScaler.linear(system>textScale?system:textScale),disableAnimations:media.disableAnimations||reducedMotion,accessibleNavigation:media.accessibleNavigation||reducedMotion),child:child!);},
-    home:ReservoirHome(initialPackage:widget.package,api:widget.api,connectOnStart:widget.connectOnStart,networkTiles:widget.networkTiles,
-      onTheme:()=>setState(()=>dark=!dark),dark:dark,onAccessibility:(context)=>readingOptions(context)));
+    // La pantalla principal consulta directamente los productos publicados por HERMES API v1.
+    // Las muestras locales quedan fuera del flujo principal y no sustituyen resultados científicos.
+    home:HermesDashboardPage(dark:dark,onTheme:()=>setState(()=>dark=!dark),onAccessibility:()=>readingOptions(context)));
   void readingOptions(BuildContext context){showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,builder:(context)=>StatefulBuilder(builder:(context,update){
     void change(VoidCallback fn){setState(fn);update((){});}
     return SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(16,0,16,24),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[

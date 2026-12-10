@@ -79,7 +79,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
           NavigationDestination(icon:Icon(Icons.analytics_outlined),selectedIcon:Icon(Icons.analytics),label:'Indicadores'),
           NavigationDestination(icon:Icon(Icons.show_chart),selectedIcon:Icon(Icons.insights),label:'Series'),
           NavigationDestination(icon:Icon(Icons.map_outlined),selectedIcon:Icon(Icons.map),label:'Mapa'),
-          NavigationDestination(icon:Icon(Icons.more_horiz),selectedIcon:Icon(Icons.more),label:'Más'),
+          NavigationDestination(icon:Icon(Icons.more_horiz),selectedIcon:Icon(Icons.more_horiz),label:'Más'),
         ],
       ),
     );

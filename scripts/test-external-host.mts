@@ -98,7 +98,7 @@ test('public sample only serves an exact curated asset list, never a directory o
  for(const path of ['/muestra/main.js','/muestra/amani-rgb.jpg/private','/muestra/amani-rgb%2Ejpg','/muestra/../j2-data/amani_web.jpg','/assets/index.js','/j2-data/manifest.json','/j2-data/original.tif']){const app=setup(null);assert.equal((await app.handler(req(path))).status,302);assert.equal(app.count(),0);}
 });
 test('public charts include only curated synthetic observations and redact all non-valid numeric values',async()=>{
- const html=await(await setup(null).handler(req('/explorar?embalse=amani'))).text(),match=html.match(/<script type="application\/json" id="sample-data">([\s\S]*?)<\/script>/)!;
+ const html=await(await setup(null).handler(req('/muestra?embalse=amani'))).text(),match=html.match(/<script type="application\/json" id="sample-data">([\s\S]*?)<\/script>/)!;
  const sample=JSON.parse(match[1]);assert.equal(sample.rows.length,20);assert.ok(sample.rows.every((r:{tipo_dato:string})=>r.tipo_dato==='demo'));assert.ok(sample.rows.every((r:{calidad:string;valor:unknown})=>r.calidad==='valido'||r.valor===null));assert.ok(!html.includes('/api/v1/'));assert.ok(!html.includes('/j2-data/'));assert.match(html,/La imagen de referencia conserva su propia fecha/);
 });
 test('public home loads its photographic reference without shipping the map library or private application bundle',async()=>{

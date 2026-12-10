@@ -1,4 +1,6 @@
-"""Playwright smoke test for the authenticated HERMES dashboard integration."""
+"""Playwright smoke test for the public explorer (modo explorador) and the authenticated mode.
+
+The fixture catalogue still lists Betania to prove that the page only offers Amaní."""
 import base64,re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -52,7 +54,8 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1366,'height':900})
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.route(ORIGIN+'/api/v1/session',lambda route:route.fulfill(json={'user':{'email':'consulta@example.invalid','role':'consulta','can_export':False,'reservoirs':['amani','betania']}}))
+    authenticated={'value':True}
+    page.route(ORIGIN+'/api/public/v1/sesion',lambda route:route.fulfill(json={'autenticado':True,'rol':'consulta','descargas':False} if authenticated['value'] else {'autenticado':False}))
     def hermes(route):
         from urllib.parse import urlparse,parse_qs
         url=urlparse(route.request.url);path=url.path
@@ -72,6 +75,12 @@ with sync_playwright() as pw:
     expect(frame.get_by_role('heading',name='Observación satelital de embalses')).to_be_visible()
     expect(frame.get_by_role('tab')).to_have_count(6)
     expect(frame.get_by_role('tab',name='Resumen')).to_have_attribute('aria-selected','true')
+    expect(frame.locator('#reservoir option')).to_have_count(1)
+    expect(frame.locator('#reservoir')).to_have_value('amani')
+    expect(frame.locator('#mode-banner')).to_contain_text('Modo autenticado')
+    expect(frame.locator('#overview-map.leaflet-container')).to_be_visible()
+    expect(frame.locator('#overview-map .leaflet-image-layer')).to_have_attribute('src',re.compile('_rgb'+r'\.png'))
+    expect(frame.locator('#overview-list button')).to_have_count(1)
     frame.get_by_role('tab',name='Mapa y capas').click()
     expect(frame).to_have_url(re.compile('#mapa$'))
     expect(frame.locator('#map')).to_be_visible()
@@ -80,10 +89,10 @@ with sync_playwright() as pw:
     frame.locator('#map').wait_for()
     for kind in TYPES:
         frame.locator('#layer').select_option(kind)
-        expect(frame.locator('.leaflet-image-layer')).to_be_visible()
-        expect(frame.locator('.leaflet-image-layer')).to_have_attribute('src',re.compile('_'+kind+r'\.png'))
+        expect(frame.locator('#map .leaflet-image-layer')).to_be_visible()
+        expect(frame.locator('#map .leaflet-image-layer')).to_have_attribute('src',re.compile('_'+kind+r'\.png'))
     frame.locator('#layer-date').select_option('2026-10')
-    expect(frame.locator('.leaflet-image-layer')).to_have_attribute('src',re.compile('2026-10_'))
+    expect(frame.locator('#map .leaflet-image-layer')).to_have_attribute('src',re.compile('2026-10_'))
     frame.locator('#map-base').select_option('mapa')
     frame.locator('#show-water').uncheck()
     frame.locator('#show-domain').uncheck()
@@ -95,7 +104,7 @@ with sync_playwright() as pw:
     expect(frame.locator('#layer-status')).to_contain_text('Capa publicada por HERMES')
     expect(frame.locator('#download-polygon')).to_be_visible()
     expect(frame.locator('#download-polygon')).to_have_attribute('href',re.compile('/poligono/2026-11\\.geojson'))
-    expect(frame.locator('body')).not_to_contain_text('Datos de demostración')
+    expect(frame.locator('#demo-banner')).to_be_hidden()
     frame.locator('#year').select_option('2026')
     expect(frame).to_have_url(re.compile('anio=2026'))
     expect(frame.locator('#layer-date option')).to_have_count(2)
@@ -104,5 +113,19 @@ with sync_playwright() as pw:
     expect(frame.locator('#monthly-head')).to_be_attached()
     expect(frame.locator('#map')).to_be_hidden()
     page.screenshot(path='ui-checks/plataforma-hermes-integrada.png',full_page=True)
+    # Modo explorador: sin sesión, la información general sigue visible y las herramientas avanzadas se bloquean.
+    authenticated['value']=False
+    page.goto(ORIGIN+'/explorar?embalse=betania')
+    expect(frame.locator('#reservoir')).to_have_value('amani')
+    expect(frame.locator('#mode-banner')).to_contain_text('Modo explorador')
+    frame.get_by_role('tab',name=re.compile('Pronóstico y bitácora')).click()
+    expect(frame.locator('#panel-bitacora .h-lock')).to_be_visible()
+    expect(frame.locator('#panel-bitacora .h-lock a[href="/login"]')).to_be_visible()
+    frame.get_by_role('tab',name=re.compile('Cuenca y clasificador')).click()
+    expect(frame.locator('#panel-cuenca .h-lock')).to_be_visible()
+    frame.get_by_role('tab',name='Mapa y capas').click()
+    expect(frame.locator('#map')).to_be_visible()
+    expect(frame.locator('#download-polygon')).to_be_hidden()
+    page.screenshot(path='ui-checks/explorador-publico.png',full_page=True)
     assert not errors,errors
     browser.close()

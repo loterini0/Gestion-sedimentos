@@ -1,36 +1,36 @@
 # Guía de entrega de la plataforma
 
-Fecha: 8 de diciembre de 2026. Consulte los resultados de Actions del commit entregado; no confunda una compilación iniciada con una APK terminada.
+Fecha: 10 de diciembre de 2026. Versión 0.3.0. Consulte los resultados de Actions del commit entregado; no confunda una compilación iniciada con una APK terminada.
 
 ## Elementos para entregar
 
-- Enlace al repositorio privado, rama `main`, y SHA del commit validado.
+- Repositorio `loterini0/Gestion-sedimentos`, rama `main`, y SHA del commit validado.
 - URL web: https://gesti-n-sedimentos.jloteror.workers.dev/
-- APK `gestion-sedimentos-demo.apk`, ARM64, versión 0.3.0 de prueba, o release si se configuró la firma institucional. Descargarla desde el artefacto privado de **Plataforma web y Android** y conservar una copia: el artefacto dura 14 días.
-- Este documento, [arquitectura](ARQUITECTURA.md), [contrato de integración](INTEGRACION_DATOS.md) y [compilación Android](../mobile/README.md).
-- Evidencias automáticas: `revision-interfaz` para web y `build/review` dentro del artefacto Android.
+- APK `gestion-sedimentos-demo.apk` (ARM64, firma de pruebas), descargada del artefacto `gestion-sedimentos-android-demo` de la acción **Plataforma web y Android**. El artefacto dura 14 días: conserve una copia.
+- Manual preliminar, presentación, este documento, [arquitectura](ARQUITECTURA.md), [integración HERMES](INTEGRACION_HERMES.md) y [compilación Android](../mobile/README.md).
 
-El repositorio permanece privado. Compartir su acceso con el destinatario de la entrega es una decisión del propietario; no es necesario hacerlo público.
+## Puesta en marcha de la base de datos
+
+Ejecutar una vez en el editor SQL de Supabase `j3/supabase/20261210180000_amani_betania.sql`. Registra Betania, reemplaza la restricción anterior de solo Amaní y concede Betania a los administradores activos. Después, desde **Administración**, asignar los embalses a cada cuenta.
 
 ## Demostración recomendada
 
-1. Abrir la portada sin cuenta, buscar Amaní en el catálogo y entrar en la muestra.
-2. Activar/desactivar mapa base, RGB y contorno; variar opacidad y consultar coordenadas.
-3. Elegir un mes y una variable. Mostrar los vacíos de calidad y la diferencia entre fecha de imagen y mes de la serie.
-4. Mostrar los ajustes de accesibilidad y la vista en celular.
-5. Entrar con una cuenta autorizada para mostrar el catálogo privado y CSV solo si tiene permiso.
-6. Abrir Android: catálogo, muestra local, visor, serie, datos y acceso del equipo. El guardado CSV usa el selector de documentos del teléfono.
-7. Mostrar **Productos recibidos**. Sin entregas reales debe verse el estado pendiente, sin utilizar imágenes de demostración como sustituto.
-8. Como administrador, abrir **Administración** para mostrar usuarios, roles y embalses. Crear cuentas reales solo para personas autorizadas. Para la entrega basta explicar o mostrar el flujo sin compartir enlaces personales en una exposición.
+1. Abrir la portada sin cuenta: estado publicado de Amaní y Betania.
+2. Abrir el visor (`/explorar`), cambiar de embalse y de año; recorrer Resumen, Series, Mapa y capas y Alertas.
+3. En el mapa, alternar las seis capas (RGB, NDWI, NDTI, NDCI, SST estimado, clasificador RF), el mes, la opacidad y los contornos.
+4. Mostrar el panel de accesibilidad y la vista en celular.
+5. Iniciar sesión con una cuenta autorizada: pronóstico, bitácora, cuenca, descargas CSV y entregas privadas según permisos. Con sesión, la portada muestra «Ir a mi espacio» en lugar de «Acceso del equipo».
+6. Como administrador, abrir **Administración** para mostrar cuentas, roles y embalses, sin compartir enlaces personales en la exposición.
+7. Abrir la APK: selector de embalse, visor, series, alertas y acceso del equipo.
 
 ## Límites que deben declararse
 
-- Amaní es la única muestra. La imagen es observada, el contorno es provisional y las series son sintéticas.
-- Faltan los productos reales de Óscar. El receptor privado y el lector de entregas ya están conectados a la base y al almacenamiento; las pruebas utilizan datos sintéticos.
-- El visor admite NDTI con una leyenda relativa fija, pero su ráster real sigue pendiente de entrega. No hay estimaciones calibradas de concentración de sedimentos.
-- La APK está firmada para pruebas. La firma de producción y la publicación en una tienda no forman parte de esta versión.
-- La administración, recepción y habilitación privada de productos están disponibles en la web. Las altas y la recuperación administrada usan enlaces compartidos manualmente. El remitente SMTP para recuperación automática sigue pendiente.
-- La accesibilidad automática y las pruebas de componentes no certifican WCAG ni reemplazan TalkBack, redes reales y dispositivos físicos.
+- Los resultados provienen de HERMES API v1 y se muestran sin recalcular. NDTI y NDCI son indicadores relativos sin calibrar; SST es estimado. No hay concentraciones calibradas de sedimentos.
+- Los registros `no_valido` no se tratan como mediciones.
+- Las entregas privadas de procesamiento dependen de que el equipo científico cargue productos; sin ellas se muestra el estado pendiente.
+- La APK está firmada para pruebas; la firma de producción y la publicación en tienda no forman parte de esta versión.
+- La recuperación de contraseña automática requiere configurar el remitente SMTP; mientras tanto se usan enlaces administrados.
+- Las pruebas automáticas de accesibilidad no certifican WCAG ni reemplazan pruebas en dispositivos físicos.
 
 ## Instalación Android
 
@@ -39,17 +39,6 @@ Extraer la APK del ZIP privado e instalarla en un teléfono ARM64. La firma de l
 ## Mantenimiento
 
 Trabajar sobre ramas y revisar cambios antes de integrarlos a `main`. No subir contraseñas, tokens, archivos de entorno ni claves de firma. Mantener paquetes separados por embalse y documentar fuentes, calidad y versiones. Los planes de alojamiento deben revisarse antes de asumir continuidad institucional o capacidad ilimitada.
-
-## Evidencia anterior de APK 0.2.0
-
-Integración a `main`: `3036b9e651b4569427ed8e0213cf9c5c917936e3` (PR #1). La versión Android fue compilada desde `f117c9bc72626dc35a9f3416b5ffb99319d382c6`, incluido en esa integración; los cambios posteriores previos a integrar solo excluyen archivos generados del control de versiones.
-
-- [APK y capturas de Flutter, descarga privada](https://github.com/loterini0/Gestion-sedimentos/actions/runs/47677245145/artifacts/15998369700).
-- APK SHA-256: `b328a9fde3897a352e02f949d0753b322ca15aa4a20296a288435bc783545392`.
-- 12 pruebas Flutter superadas, análisis sin errores y APK ARM64 compilada.
-- 74 pruebas de contrato y acceso, TypeScript y build externo superados. [Comprobación web y artefacto de navegador](https://github.com/loterini0/Gestion-sedimentos/actions/runs/47676572750).
-
-El enlace al artefacto Android requiere acceso al repositorio privado y vence el 20 de diciembre de 2026. Su contenido debe descargarse para conservar la entrega. La firma es de pruebas; falta validación de esta nueva versión en teléfono físico.
 
 ## Preparación para recibir los datos
 

@@ -3,7 +3,7 @@ import { PUBLIC_FONT_PATHS } from './appearance.ts';
 import { allowed } from './access.ts';
 import { ApiError, createPlatformApi, type ApiDependencies } from './api.ts';
 import { safeConsultationSearch } from './presentation.ts';
-import { publicHomeHtml, publicCatalogHtml, publicSampleHtml, publicNotFoundHtml, PUBLIC_SAMPLE_ASSETS } from './public-pages.ts';
+import { forTeamSession, publicHomeHtml, publicCatalogHtml, publicSampleHtml, publicNotFoundHtml, PUBLIC_SAMPLE_ASSETS } from './public-pages.ts';
 import { reservoirSample } from './reservoir-catalog.ts';
 import { publicSampleApi } from './public-api.ts';
 import { scientificApi } from './scientific-api.ts';
@@ -14,6 +14,9 @@ import { hermesDashboardHtml } from './hermes-pages.ts';
 // Page-like paths outside these private prefixes are unknown pages: answer 404 instead of sending visitors to /login.
 const PRIVATE_PREFIX=/^\/(?:plataforma|assets|j2-data|reservoirs|muestra|fonts|platform-demo)(?:\/|$)/;
 const privateHeaders={'Cache-Control':'private, no-store','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
+// Public pages change their team link when a session cookie exists, so caches must key on Cookie.
+const hasSession=(request:Request)=>/(?:^|;\s*)sedimentos_session=[A-Za-z0-9._-]+/.test(request.headers.get('cookie')??'');
+const publicHeaders=(signedIn:boolean)=>({'Content-Type':'text/html; charset=utf-8','Cache-Control':signedIn?'private, no-cache':'public, max-age=300','Vary':'Cookie','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'});
 /** Requests for both pages and assets must pass the gate before ASSETS.fetch. */
 export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Request):Promise<Response>}) {
   const api=createPlatformApi({...deps,cookiePath:'/'});
@@ -39,7 +42,8 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
     if(url.pathname==='/'||url.pathname==='/explorar'||url.pathname==='/catalogo'||url.pathname==='/muestra'){
       const id=url.searchParams.get('embalse');
       const html=url.pathname==='/'?publicHomeHtml():url.pathname==='/catalogo'?publicCatalogHtml():url.pathname==='/muestra'?publicSampleHtml(id??'amani'):hermesDashboardHtml();
-      return new Response(request.method==='HEAD'?null:html,{status:url.pathname==='/muestra'&&id&&!reservoirSample(id)?404:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
+      const signedIn=hasSession(request);
+      return new Response(request.method==='HEAD'?null:signedIn?forTeamSession(html):html,{status:url.pathname==='/muestra'&&id&&!reservoirSample(id)?404:200,headers:publicHeaders(signedIn)});
     }
     if(url.pathname==='/login')return new Response(request.method==='HEAD'?null:loginHtml(deps.configured,safeConsultationSearch(url.search,dates,ids)),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8'}});
     // Only the exact, licensed font assets needed by the public login are public.
@@ -51,7 +55,7 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
       headers.set('X-Content-Type-Options','nosniff');
       return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
     }
-    if(!PRIVATE_PREFIX.test(url.pathname)&&!/\.[a-z0-9]{1,8}$/i.test(url.pathname))return new Response(request.method==='HEAD'?null:publicNotFoundHtml(),{status:404,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
+    if(!PRIVATE_PREFIX.test(url.pathname)&&!/\.[a-z0-9]{1,8}$/i.test(url.pathname)){const signedIn=hasSession(request);return new Response(request.method==='HEAD'?null:signedIn?forTeamSession(publicNotFoundHtml()):publicNotFoundHtml(),{status:404,headers:publicHeaders(signedIn)});}
     try {
       const user=await deps.authenticate(request);
       if(!deps.reservoirs.some(r=>allowed(user,'view',r.id))&&!(deps.science&&(await deps.science.catalog(user.reservoirs)).length))throw new ApiError(403,'Sin acceso a los embalses del proyecto.');

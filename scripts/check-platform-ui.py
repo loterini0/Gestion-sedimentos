@@ -1,6 +1,6 @@
 """Playwright smoke test for the public explorer (modo explorador) and the authenticated mode.
 
-The fixture catalogue still lists Betania to prove that the page only offers Amaní."""
+The fixture catalogue lists Amaní and Betania; both are enabled."""
 import base64,re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -75,12 +75,12 @@ with sync_playwright() as pw:
     expect(frame.get_by_role('heading',name='Observación satelital de embalses')).to_be_visible()
     expect(frame.get_by_role('tab')).to_have_count(6)
     expect(frame.get_by_role('tab',name='Resumen')).to_have_attribute('aria-selected','true')
-    expect(frame.locator('#reservoir option')).to_have_count(1)
+    expect(frame.locator('#reservoir option')).to_have_count(2)
     expect(frame.locator('#reservoir')).to_have_value('amani')
     expect(frame.locator('#mode-banner')).to_contain_text('Modo autenticado')
     expect(frame.locator('#overview-map.leaflet-container')).to_be_visible()
     expect(frame.locator('#overview-map .leaflet-image-layer')).to_have_attribute('src',re.compile('_rgb'+r'\.png'))
-    expect(frame.locator('#overview-list button')).to_have_count(1)
+    expect(frame.locator('#overview-list button')).to_have_count(2)
     frame.get_by_role('tab',name='Mapa y capas').click()
     expect(frame).to_have_url(re.compile('#mapa$'))
     expect(frame.locator('#map')).to_be_visible()
@@ -116,7 +116,7 @@ with sync_playwright() as pw:
     # Modo explorador: sin sesión, la información general sigue visible y las herramientas avanzadas se bloquean.
     authenticated['value']=False
     page.goto(ORIGIN+'/explorar?embalse=betania')
-    expect(frame.locator('#reservoir')).to_have_value('amani')
+    expect(frame.locator('#reservoir')).to_have_value('betania')
     expect(frame.locator('#mode-banner')).to_contain_text('Modo explorador')
     frame.get_by_role('tab',name=re.compile('Pronóstico y bitácora')).click()
     expect(frame.locator('#panel-bitacora .h-lock')).to_be_visible()

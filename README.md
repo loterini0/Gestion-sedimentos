@@ -9,7 +9,7 @@ Plataforma de investigación de la Universidad Nacional de Colombia, Sede Maniza
 - Portal institucional y explorador de resultados científicos.
 - Visor web integrado con los productos publicados por Óscar mediante HERMES API v1.
 - Cliente Android nativo que consume la misma API pública a través del proxy de Cloudflare.
-- Consulta del embalse Amaní (único embalse habilitado por la política del proyecto), con selector de seis capas: RGB, NDWI, NDTI, NDCI, SST estimado y clasificador RF.
+- Consulta de los embalses Amaní y Betania, con selector de seis capas: RGB, NDWI, NDTI, NDCI, SST estimado y clasificador RF.
 - Mapas base satelital y claro, control de opacidad, contorno de agua, dominio JRC, cuenca y marcador de presa cuando están publicados.
 - Series mensuales y por escena, alertas, bitácora, clasificación y metadatos de calidad cuando existen en la fuente.
 - Espacio privado del equipo con autenticación, permisos por embalse y administración de usuarios; no existe registro público.

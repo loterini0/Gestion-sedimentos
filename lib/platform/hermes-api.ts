@@ -9,9 +9,14 @@ const TTL=60*60*1000, STALE=24*60*60*1000, MAX_BYTES=15*1024*1024;
 type Cached={body:ArrayBuffer;contentType:string;expires:number;staleUntil:number};
 class UpstreamError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
 const cache=new Map<string,Cached>();
+// Límite de memoria por isolate (128 MB en Workers): se descartan primero las entradas más antiguas.
+const CACHE_BUDGET=40*1024*1024;let cachedBytes=0;
+function remember(key:string,item:Cached){const prev=cache.get(key);if(prev){cachedBytes-=prev.body.byteLength;cache.delete(key);}
+ for(const [k,v] of cache){if(cachedBytes+item.body.byteLength<=CACHE_BUDGET)break;cache.delete(k);cachedBytes-=v.body.byteLength;}
+ cache.set(key,item);cachedBytes+=item.body.byteLength;}
 const inflight=new Map<string,Promise<Cached>>();
 /** Solo para pruebas: vacía la caché en memoria del proxy. */
-export function resetHermesCache(){cache.clear();inflight.clear();}
+export function resetHermesCache(){cache.clear();cachedBytes=0;inflight.clear();}
 const headers=(contentType:string,stale=false)=>({'Content-Type':contentType,'Cache-Control':'public, max-age=300, s-maxage=3600','X-Content-Type-Options':'nosniff','X-Hermes-Cache':stale?'stale':'fresh'});
 function jsonError(message:string,status:number){return new Response(JSON.stringify({error:message}),{status,headers:{...headers('application/json; charset=utf-8'),'Cache-Control':'no-store'}});}
 async function load(key:string,fetcher:typeof fetch,accept:string):Promise<Cached>{
@@ -33,7 +38,7 @@ async function load(key:string,fetcher:typeof fetch,accept:string):Promise<Cache
   if(accept==='image/png'&&!contentType.toLowerCase().startsWith('image/png'))throw new Error('Capa HERMES no válida.');
   const body=await response.arrayBuffer();if(body.byteLength===0||body.byteLength>MAX_BYTES)throw new Error('Recurso HERMES fuera del tamaño permitido.');
   if(accept==='application/json'){try{JSON.parse(new TextDecoder().decode(body));}catch{throw new Error('JSON HERMES no válido.');}}
-  const item={body,contentType,expires:Date.now()+TTL,staleUntil:Date.now()+STALE};cache.set(key,item);return item;
+  const item={body,contentType,expires:Date.now()+TTL,staleUntil:Date.now()+STALE};remember(key,item);return item;
  })();
  inflight.set(key,task);
  try{return await task;}finally{inflight.delete(key);}

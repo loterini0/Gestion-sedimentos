@@ -28,7 +28,7 @@ const ICONS={'hermes-resumen':LayoutDashboard,'hermes-indicadores':Gauge,'hermes
 const OTHER_TEXT:Record<'procedencia'|'cuenta'|'admin',{group:string;label:string;title:string;description:string}>={
  procedencia:{group:'Trazabilidad',label:'Procedencia y archivos',title:'Procedencia y archivos',description:'De dónde viene cada dato, con qué modelo y versión se calculó, qué puede descargar y qué entregas privadas ha recibido el equipo.'},
  cuenta:{group:'Cuenta',label:'Mi acceso',title:'Mi acceso',description:'Su correo, rol, embalse autorizado y lo que su acceso desbloquea frente al explorador público.'},
- admin:{group:'Cuenta',label:'Administración',title:'Administración del proyecto',description:'Cuentas autorizadas, permisos por embalse (solo Amaní está habilitado) y entregas de procesamiento.'},
+ admin:{group:'Cuenta',label:'Administración',title:'Administración del proyecto',description:'Cuentas autorizadas, permisos por embalse (Amaní y Betania) y entregas de procesamiento.'},
 };
 function viewText(view:View){
  if(isHermesView(view)){const v=HERMES_VIEWS.find(item=>item.id===view)!;return {group:'Datos publicados · HERMES',label:v.label,title:v.title,description:v.description};}

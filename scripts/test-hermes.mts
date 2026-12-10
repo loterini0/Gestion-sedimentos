@@ -92,16 +92,18 @@ test('Worker config enables redirect:"error" when the HERMES proxy relies on it'
  assert.ok((config.compatibility_flags??[]).includes('fetch_redirect_error')||config.compatibility_date>='2026-12-22','wrangler.jsonc must enable fetch_redirect_error');
 });
 
-test('HERMES proxy only exposes reservoirs enabled by the project policy (Amaní)',async()=>{
+test('HERMES proxy only exposes reservoirs enabled by the project policy (Amaní y Betania)',async()=>{
  resetHermesCache();
  let calls=0;
- const fetcher=(async()=>{calls++;return Response.json({esquema:'hermes-api/v1',embalses:[{id:'amani',nombre:'Amaní'},{id:'betania',nombre:'Betania'}]});}) as typeof fetch;
- for(const path of ['betania/resumen.json','betania/capas.json','betania/poligono/2026-11.geojson'])assert.equal((await hermesPublicApi(request(path),fetcher)).status,404,path);
+ const fetcher=(async()=>{calls++;return Response.json({esquema:'hermes-api/v1',embalses:[{id:'amani',nombre:'Amaní'},{id:'betania',nombre:'Betania'},{id:'otro',nombre:'Otro'}]});}) as typeof fetch;
+ for(const path of ['otro/resumen.json','otro/capas.json','otro/poligono/2026-11.geojson'])assert.equal((await hermesPublicApi(request(path),fetcher)).status,404,path);
  assert.equal((await hermesPublicApi(new Request('https://example.test/api/public/v1/hermes/amani/asset?path=betania%2Fcapas%2F2026-11_rgb.png'),fetcher)).status,404);
  assert.equal(calls,0);
  const catalog=await (await hermesPublicApi(request('catalogo'),fetcher)).json() as {embalses:{id:string}[]};
- assert.deepEqual(catalog.embalses.map(r=>r.id),['amani']);
- const stateFetcher=(async()=>Response.json({esquema:'hermes-api/v1',version_procesamiento:'O3-v1.0',embalses:{amani:{estado_general:'normal'},betania:{estado_general:'normal'}}})) as typeof fetch;
+ assert.deepEqual(catalog.embalses.map(r=>r.id),['amani','betania']);
+ assert.equal((await hermesPublicApi(request('betania/resumen.json'),fetcher)).status,200);
+ const stateFetcher=(async()=>Response.json({esquema:'hermes-api/v1',version_procesamiento:'O3-v1.0',embalses:{amani:{estado_general:'normal'},betania:{estado_general:'normal'},otro:{estado_general:'normal'}}})) as typeof fetch;
+ resetHermesCache();
  const state=await (await hermesPublicApi(request('estado'),stateFetcher)).json() as {embalses:Record<string,unknown>;version_procesamiento:string};
- assert.deepEqual(Object.keys(state.embalses),['amani']);assert.equal(state.version_procesamiento,'O3-v1.0');
+ assert.deepEqual(Object.keys(state.embalses),['amani','betania']);assert.equal(state.version_procesamiento,'O3-v1.0');
 });

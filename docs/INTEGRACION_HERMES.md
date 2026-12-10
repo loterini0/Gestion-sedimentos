@@ -2,7 +2,7 @@
 
 ## Propósito
 
-HERMES es una fuente pública adicional para consultar los resultados publicados del embalse Amaní. Aunque HERMES también publica Betania, la plataforma solo habilita Amaní (`lib/platform/reservoir-policy.ts`): el proxy responde 404 para otros embalses y los retira del catálogo. No reemplaza la API privada del proyecto, el control de usuarios de Supabase ni la recepción de productos científicos.
+HERMES es una fuente pública adicional para consultar los resultados publicados de los embalses Amaní y Betania, habilitados en `lib/platform/reservoir-policy.ts`: el proxy responde 404 para cualquier otro embalse y lo retira del catálogo. No reemplaza la API privada del proyecto, el control de usuarios de Supabase ni la recepción de productos científicos.
 
 ## Fuente y rutas
 

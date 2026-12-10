@@ -54,7 +54,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       const SizedBox(height:12),_qualityBanner(d),
       const SizedBox(height:12),Text(d.summary['sintesis'] as String? ?? 'Sin síntesis publicada.',style:const TextStyle(fontSize:13,height:1.6)),
       const SizedBox(height:20),const Text('Indicadores',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
-      for(final item in d.indicators.where((x)=>x['calidad']!='no_valido'))_indicator(item,d),
+      for(final item in d.indicators)_indicator(item,d),
       const SizedBox(height:16),const Text('Pronóstico publicado',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:10),_forecast(d),
       const SizedBox(height:20),const Text('Evolución mensual',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       _series(d),
@@ -161,14 +161,13 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     if(vars.isEmpty)return const TechnicalNote('No hay una serie mensual publicada para este embalse. Las demás capas y productos disponibles se mantienen visibles.');
     if(!vars.contains(variable))variable=vars.first;
     final records=((d.monthly['registros'] as List?)??const[]).whereType<Map<String,dynamic>>().where((r)=>r['variable']==variable).toList()..sort((a,b)=>(a['fecha'] as String).compareTo(b['fecha'] as String));
-    final rows=records.where((r)=>r['calidad']!='no_valido'&&r['valor'] is num).toList();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       DropdownButtonFormField<String>(key:ValueKey(variable),initialValue:variable,decoration:const InputDecoration(labelText:'Variable'),items:vars.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>variable=v);}),
       const SizedBox(height:10),Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         SizedBox(height:220,child:CustomPaint(size:const Size(double.infinity,220),painter:_HermesChart(records,colors.primary,colors.outlineVariant))),
         const Text('Los meses no válidos se excluyen; los parciales se muestran con marcador hueco. No se interpolan los vacíos.',style:TextStyle(fontSize:11,height:1.5)),
       ]))),
-      const SizedBox(height:8),for(final row in rows.reversed)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Wrap(spacing:10,runSpacing:4,children:[Text(date(row['fecha']),style:const TextStyle(fontSize:12)),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4))])),
+      const SizedBox(height:8),for(final row in records.reversed)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Wrap(spacing:10,runSpacing:4,children:[Text(date(row['fecha']),style:const TextStyle(fontSize:12)),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4))])),
     ]);
   }
   List<MapRing> _safeRings(Map<String,dynamic> geo){try{return parseBoundary(geo);}catch(_){return const [];}}

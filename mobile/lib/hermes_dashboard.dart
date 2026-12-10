@@ -44,7 +44,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   @override Widget build(BuildContext context){
     final d=data,colors=Theme.of(context).colorScheme;
     final reservoirOptions=reservoirs.isEmpty?const[DropdownMenuItem<String>(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem<String>(value:'betania',child:Text('Betania · Huila'))]:reservoirs.map((r)=>DropdownMenuItem<String>(value:r['id'] as String,child:Text('${r['nombre']} · ${r['region']}'))).toList();
-    return Scaffold(appBar:AppBar(title:const Text('Gestión de sedimentos'),actions:[if(widget.onTheme!=null)IconButton(tooltip:widget.dark?'Activar modo claro':'Activar modo oscuro',onPressed:widget.onTheme,icon:Icon(widget.dark?Icons.light_mode:Icons.dark_mode)),if(widget.onAccessibility!=null)IconButton(tooltip:'Opciones de accesibilidad',onPressed:widget.onAccessibility,icon:const Icon(Icons.accessibility_new)),IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():const Text('Los resultados publicados no están disponibles temporalmente.')):ListView(padding:const EdgeInsets.all(16),children:[
+    return Scaffold(appBar:AppBar(title:LayoutBuilder(builder:(context,constraints)=>Text(constraints.maxWidth<360?'Sedimentos':'Gestión de sedimentos',maxLines:1,overflow:TextOverflow.ellipsis)),titleSpacing:12,actions:[if(widget.onTheme!=null)IconButton(tooltip:widget.dark?'Activar modo claro':'Activar modo oscuro',onPressed:widget.onTheme,icon:Icon(widget.dark?Icons.light_mode:Icons.dark_mode)),if(widget.onAccessibility!=null)IconButton(tooltip:'Opciones de accesibilidad',onPressed:widget.onAccessibility,icon:const Icon(Icons.accessibility_new)),IconButton(tooltip:'Actualizar datos',onPressed:loading?null:refresh,icon:const Icon(Icons.refresh))]),body:SafeArea(child:d==null?Center(child:loading?const CircularProgressIndicator():const Text('Los resultados publicados no están disponibles temporalmente.')):ListView(padding:const EdgeInsets.all(16),children:[
       const Text('OBSERVACIÓN SATELITAL · API V1',style:TextStyle(fontSize:11,letterSpacing:1.2)),const SizedBox(height:12),
       const Text('Resultados científicos publicados',style:TextStyle(fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:16),
       DropdownButtonFormField<String>(initialValue:reservoir,isExpanded:true,decoration:const InputDecoration(labelText:'Embalse'),items:reservoirOptions,onChanged:loading?null:(v){if(v!=null)setState((){reservoir=v;data=null;layerDate='';});refresh();}),
@@ -62,10 +62,11 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       if(d.activeAlerts.isEmpty)const Text('No hay alertas activas publicadas para este embalse.'),
       for(final alert in d.activeAlerts)Card(child:Padding(padding:const EdgeInsets.all(12),child:Text('${alert['nivel']??'Aviso'} · ${alert['mensaje']??alert['motivo']??alert['variable']??''}'))),
       if(d.historicalAlerts.isNotEmpty)const Padding(padding:EdgeInsets.only(top:12,bottom:6),child:Text('Historial reciente',style:TextStyle(fontWeight:FontWeight.w600))),
-      for(final alert in d.historicalAlerts.take(6))Card(child:Padding(padding:const EdgeInsets.all(10),child:Text('${date(alert['fecha'])} · ${alert['nivel']??'Aviso'} · ${alert['mensaje']??alert['variable']??''}',style:const TextStyle(fontSize:12,height:1.5)))),
+      for(final alert in d.historicalAlerts)Card(child:Padding(padding:const EdgeInsets.all(10),child:Text('${date(alert['fecha'])} · ${alert['nivel']??'Aviso'} · ${alert['mensaje']??alert['variable']??''}',style:const TextStyle(fontSize:12,height:1.5)))),
       const SizedBox(height:18),_bitacora(d),
       const SizedBox(height:18),_classifier(d),
       const SizedBox(height:18),_forest(d),
+      const SizedBox(height:18),_polygonInventory(d),
       const SizedBox(height:18),_sceneRecords(d),
       const SizedBox(height:20),const Text('Capas geográficas',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       _map(d),
@@ -104,7 +105,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   }
   Widget _bitacora(HermesReservoirData d){
     final performance=_asStringMap(d.log['desempeno']);
-    final entries=(d.log['entradas'] as List? ?? const[]).whereType<Map<String,dynamic>>().take(3);
+    final entries=(d.log['entradas'] as List? ?? const[]).whereType<Map<String,dynamic>>();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       const Text('Verificación del pronóstico',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),const SizedBox(height:8),
       Text('Aciertos: ${performance['aciertos']??'—'} / ${performance['evaluaciones']??'—'} · Tasa: ${performance['tasa']==null?'—':'${((performance['tasa'] as num)*100).toStringAsFixed(1)} %'}',style:mono.copyWith(fontSize:12)),
@@ -131,12 +132,20 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       for(final row in rows.reversed.take(4))Text('${row['anio']}: ${value(row['ha'])} ha',style:mono.copyWith(fontSize:11)),
     ]);
   }
+  Widget _polygonInventory(HermesReservoirData d){
+    final items=(d.polygons['poligonos'] as List? ?? const[]).whereType<Map<String,dynamic>>().toList()..sort((a,b)=>(b['periodo_id'] as String? ?? '').compareTo(a['periodo_id'] as String? ?? ''));
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('Inventario de polígonos mensuales',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
+      if(items.isEmpty)const Text('No hay inventario de polígonos publicado para este embalse.'),
+      for(final item in items)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text('${item['periodo_id']??'Sin periodo'} · ${item['calidad']??'calidad no informada'} · ${item['version']??'versión no informada'}',style:const TextStyle(fontSize:12))),
+    ]);
+  }
   Widget _sceneRecords(HermesReservoirData d){
     final rows=d.sceneRecords.where((r)=>r['variable']==variable).toList()..sort((a,b)=>(b['fecha'] as String).compareTo(a['fecha'] as String));
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Últimas observaciones por escena',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
       if(rows.isEmpty)const Text('No hay observaciones individuales disponibles para esta variable.'),
-      for(final row in rows.take(6))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      for(final row in rows)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['calidad'] as String? ?? '',style:const TextStyle(fontSize:10))]),
         if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),
         Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4)),
@@ -156,7 +165,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         SizedBox(height:220,child:CustomPaint(size:const Size(double.infinity,220),painter:_HermesChart(records,colors.primary,colors.outlineVariant))),
         const Text('Los meses no válidos se excluyen; los parciales se muestran con marcador hueco. No se interpolan los vacíos.',style:TextStyle(fontSize:11,height:1.5)),
       ]))),
-      const SizedBox(height:8),for(final row in rows.reversed.take(12))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),const SizedBox(width:8),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4))])),
+      const SizedBox(height:8),for(final row in rows.reversed)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text(date(row['fecha']),style:const TextStyle(fontSize:12))),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),const SizedBox(width:8),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),const SizedBox(width:8),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4))])),
     ]);
   }
   List<MapRing> _safeRings(Map<String,dynamic> geo){try{return parseBoundary(geo);}catch(_){return const [];}}
@@ -201,7 +210,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         if(d.watershed.isNotEmpty)FilterChip(label:const Text('Cuenca aportante'),selected:showWatershed,onSelected:(v)=>setState(()=>showWatershed=v)),
         if(dam.length==2)FilterChip(label:const Text('Presa'),selected:showDam,onSelected:(v)=>setState(()=>showDam=v)),
       ]),
-      Row(children:[const Text('Opacidad',style:TextStyle(fontSize:12)),Expanded(child:Slider(value:layerOpacity,min:.2,max:1,divisions:16,label:'${(layerOpacity*100).round()} %',onChanged:(v)=>setState(()=>layerOpacity=v))),Text('${(layerOpacity*100).round()} %',style:mono.copyWith(fontSize:11))]),
+      Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[Row(children:[const Text('Opacidad',style:TextStyle(fontSize:12)),const Spacer(),Text('${(layerOpacity*100).round()} %',style:mono.copyWith(fontSize:11))]),Slider(value:layerOpacity,min:.2,max:1,divisions:16,label:'${(layerOpacity*100).round()} %',onChanged:(v)=>setState(()=>layerOpacity=v))]),
       SizedBox(height:300,child:FlutterMap(key:ValueKey('${reservoir}-${layer}-${selectedDate}-${mapBase}-${showWater}-${showDomain}-${showWatershed}-${showDam}'),options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:area,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
         if(widget.networkLayers&&mapBase=='sat')TileLayer(urlTemplate:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
         if(widget.networkLayers&&mapBase=='mapa')TileLayer(urlTemplate:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',subdomains:const['a','b','c','d'],userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),

@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {hermesPublicApi} from '../lib/platform/hermes-api.ts';
 import {hermesDashboardHtml} from '../lib/platform/hermes-pages.ts';
 const request=(path:string,method='GET')=>new Request('https://example.test/api/public/v1/hermes/'+path,{method});
@@ -73,4 +74,19 @@ test('HERMES proxy supports every published PNG layer type',async()=>{
   assert.equal(response.headers.get('content-type'),'image/png');
  }
  assert.equal(paths.length,types.length+1);
+});
+test('HERMES proxy returns 404 without retrying when the source has not published a resource',async()=>{
+ let calls=0;
+ const fetcher=(async()=>{calls++;return new Response('<h1>404</h1>',{status:404,headers:{'Content-Type':'text/html'}});}) as typeof fetch;
+ const response=await hermesPublicApi(request('betania/bitacora.json'),fetcher);
+ assert.equal(response.status,404);assert.equal(calls,1);
+ assert.equal(response.headers.get('Cache-Control'),'no-store');
+});
+test('Worker config enables redirect:"error" when the HERMES proxy relies on it',()=>{
+ // Cloudflare Workers throws a TypeError for redirect:'error' unless fetch_redirect_error is on
+ // (or the compatibility date is 2026-12-22 or later). Mocked fetchers cannot detect this.
+ const source=readFileSync(new URL('../lib/platform/hermes-api.ts',import.meta.url),'utf8');
+ if(!/redirect:\s*['"]error['"]/.test(source))return;
+ const config=JSON.parse(readFileSync(new URL('../deploy/cloudflare/wrangler.jsonc',import.meta.url),'utf8')) as {compatibility_date:string;compatibility_flags?:string[]};
+ assert.ok((config.compatibility_flags??[]).includes('fetch_redirect_error')||config.compatibility_date>='2026-12-22','wrangler.jsonc must enable fetch_redirect_error');
 });

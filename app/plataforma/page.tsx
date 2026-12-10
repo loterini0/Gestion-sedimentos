@@ -36,7 +36,7 @@ function Chart({rows}:{rows:Observation[]}) {
 export default function PlatformPage({externalHost=false}:{externalHost?:boolean}={}) {
   const [initial]=useState(()=>readConsultation(externalHost&&typeof window!=='undefined'?window.location.search:'',Array.from(new Set(demo.map(r=>r.fecha))).sort()));
   const [tab,setTab]=useState(initial.tab);
-  const [source,setSource]=useState<'demo'|'procesamiento'>('demo');
+  const [source,setSource]=useState<'demo'|'procesamiento'>(externalHost?'procesamiento':'demo');
   const [accountOpen,setAccountOpen]=useState(false);
   const heading=useRef<HTMLHeadingElement>(null);
   function navigate(view:string){setTab(view);requestAnimationFrame(()=>heading.current?.focus());}
@@ -108,19 +108,8 @@ export default function PlatformPage({externalHost=false}:{externalHost?:boolean
   async function download(){
     setError('');try{const response=await fetch(`/api/v1/exportar?embalse=${encodeURIComponent(reservoirId)}&variable=${variable}`,{credentials:'same-origin'});if(!response.ok){const body=await response.json() as {error:string;user:Session};throw Error(body.error);}const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`${reservoirId}-${variable}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(e instanceof Error?e.message:'Error de descarga.');}
   }
-  // En el host de producción, la consulta principal consume los productos publicados
-  // por HERMES API v1. El espacio de administración permanece autenticado.
-  if(externalHost && session && (tab !== 'admin' || session.role !== 'administrador')) return <main style={{minHeight:'100vh',background:'#f8fafc',color:'#0f172a'}}>
-    <header style={{minHeight:64,padding:'12px 20px',display:'flex',alignItems:'center',justifyContent:'space-between',gap:16,borderBottom:'1px solid #e2e8f0',background:'#fff'}}>
-      <div><strong>Gestión de sedimentos</strong><div style={{fontSize:12,color:'#475569'}}>Observación de embalses · UNAL Manizales · Fuente: HERMES API v1</div></div>
-      <div style={{display:'flex',gap:12,alignItems:'center'}}>{session.role==='administrador'&&<button type="button" onClick={()=>navigate('admin')}>Administración</button>}<button type="button" onClick={logout}>Cerrar sesión</button></div>
-    </header>
-    <iframe title="Resultados científicos de embalses" src="/hermes?embalse=amani&embed=1#panorama" style={{display:'block',width:'100%',height:'calc(100vh - 65px)',border:0}} />
-  </main>;
-  if(externalHost && session && session.role === 'administrador' && tab === 'admin') return <main style={{minHeight:'100vh',padding:24,background:'#f8fafc',color:'#0f172a'}}>
-    <header style={{display:'flex',justifyContent:'space-between',gap:12,marginBottom:24}}><strong>Administración · Gestión de sedimentos</strong><div style={{display:'flex',gap:12}}><button type="button" onClick={()=>navigate('map')}>Volver a resultados</button><button type="button" onClick={logout}>Cerrar sesión</button></div></header>
-    <TeamAdministrationPanel/><DeliveryAdministrationPanel/>
-  </main>;
+  // El host externo utiliza el mismo espacio de trabajo que el entorno interno.
+  // Los productos recibidos se muestran desde ScientificWorkspace, sin incrustar un dashboard externo.
   return <div className="platform">
     <a className="p-skip" href="#contenido">Saltar al contenido</a>
     <aside className="p-sidebar" aria-label="Navegación y cuenta">

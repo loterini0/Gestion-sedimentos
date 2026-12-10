@@ -249,3 +249,8 @@
  .platform .p-data-grid article,.platform .p-data-grid article+article{padding:15px}
 }
 @media(prefers-reduced-motion:reduce){.platform *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Embedded published satellite workspace */
+.p-observed{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1}.p-observed iframe{display:block;width:100%;height:calc(100svh - 190px);min-height:820px;border:1px solid var(--p-line);border-radius:7px;background:var(--p-surface)}
+@media(max-width:960px){.p-observed iframe{height:calc(100svh - 230px);min-height:780px}}
+@media(max-width:620px){.p-observed iframe{height:calc(100svh - 250px);min-height:760px}}

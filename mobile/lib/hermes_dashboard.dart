@@ -41,6 +41,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
   }
   String value(dynamic v)=>v is num?v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'),'').replaceFirst(RegExp(r'\.$'),'').replaceAll('.',','):'—';
   String date(dynamic v)=>v is String&&v.length>=10?v.substring(0,10):'Sin fecha';
+  Widget _allFields(Map<String,dynamic> item){if(item.isEmpty)return const SizedBox.shrink();return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[for(final entry in item.entries)Padding(padding:const EdgeInsets.symmetric(vertical:2),child:Text('${entry.key.replaceAll('_',' ')}: ${entry.value??'—'}',style:const TextStyle(fontSize:11,height:1.45)))]);}
   @override Widget build(BuildContext context){
     final d=data,colors=Theme.of(context).colorScheme;
     final reservoirOptions=reservoirs.isEmpty?const[DropdownMenuItem<String>(value:'amani',child:Text('Amaní · Caldas')),DropdownMenuItem<String>(value:'betania',child:Text('Betania · Huila'))]:reservoirs.map((r)=>DropdownMenuItem<String>(value:r['id'] as String,child:Text('${r['nombre']} · ${r['region']}'))).toList();
@@ -60,9 +61,9 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       _series(d),
       const SizedBox(height:20),const Text('Alertas publicadas',style:TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
       if(d.activeAlerts.isEmpty)const Text('No hay alertas activas publicadas para este embalse.'),
-      for(final alert in d.activeAlerts)Card(child:Padding(padding:const EdgeInsets.all(12),child:Text('${alert['nivel']??'Aviso'} · ${alert['mensaje']??alert['motivo']??alert['variable']??''}'))),
+      for(final alert in d.activeAlerts)Card(child:Padding(padding:const EdgeInsets.all(12),child:_allFields(alert))),
       if(d.historicalAlerts.isNotEmpty)const Padding(padding:EdgeInsets.only(top:12,bottom:6),child:Text('Historial reciente',style:TextStyle(fontWeight:FontWeight.w600))),
-      for(final alert in d.historicalAlerts)Card(child:Padding(padding:const EdgeInsets.all(10),child:Text('${date(alert['fecha'])} · ${alert['nivel']??'Aviso'} · ${alert['mensaje']??alert['variable']??''}',style:const TextStyle(fontSize:12,height:1.5)))),
+      for(final alert in d.historicalAlerts)Card(child:Padding(padding:const EdgeInsets.all(10),child:_allFields(alert))),
       const SizedBox(height:18),_bitacora(d),
       const SizedBox(height:18),_classifier(d),
       const SizedBox(height:18),_forest(d),
@@ -89,6 +90,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         const SizedBox(height:5),Text('${date(item['fecha'])} · ${item['calidad']??'sin calidad'} · Nivel: ${item['nivel']??'no_aplica'}',style:const TextStyle(fontSize:11)),
         if(uncal)const Text('Estimado, sin calibrar',style:TextStyle(fontSize:11,color:Color(0xffb45309))),
         Text('Fuente: $source',style:const TextStyle(fontSize:10,height:1.5)),
+        _allFields(item),
       ])),
       const SizedBox(height:8),Align(alignment:Alignment.centerRight,child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text(value(item['valor']),style:mono.copyWith(fontSize:19)),Text(item['unidad'] as String? ?? '',style:mono.copyWith(fontSize:10))])),
     ])));
@@ -109,7 +111,9 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       const Text('Verificación del pronóstico',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),const SizedBox(height:8),
       Text('Aciertos: ${performance['aciertos']??'—'} / ${performance['evaluaciones']??'—'} · Tasa: ${performance['tasa']==null?'—':'${((performance['tasa'] as num)*100).toStringAsFixed(1)} %'}',style:mono.copyWith(fontSize:12)),
-      for(final entry in entries)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Text('${date(entry['fecha'])}: ${entry['texto']??''}',style:const TextStyle(fontSize:12,height:1.5))),
+      _allFields(performance),
+      _allFields(Map<String,dynamic>.from(d.log)..remove('entradas')..remove('desempeno')),
+      for(final entry in entries)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:_allFields(entry)),
     ]);
   }
   Widget _classifier(HermesReservoirData d){
@@ -120,6 +124,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       Text('Exactitud: ${model['exactitud_global']==null?'—':'${((model['exactitud_global'] as num)*100).toStringAsFixed(2)} %'} · Kappa: ${value(model['kappa'])} · IoU: ${value(model['iou_rf_ndwi_mediana'])}',style:mono.copyWith(fontSize:11)),
       if(model['limitacion'] is String)Text(model['limitacion'] as String,style:const TextStyle(fontSize:11,height:1.5)),
       Text('Entrenado: ${model['entrenado_utc']??'fecha no informada'} · Fuente: HERMES API v1',style:const TextStyle(fontSize:10,height:1.5)),
+      _allFields(model),
     ])));
   }
   Widget _forest(HermesReservoirData d){
@@ -129,7 +134,8 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Cuenca y cobertura forestal',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
       Text('Pérdida acumulada reportada: ${value(total)} ha · ${d.forest['fuente_perdida']??'Fuente no informada'}',style:const TextStyle(fontSize:11,height:1.5)),
-      for(final row in rows.reversed)Text('${row['anio']}: ${value(row['ha'])} ha',style:mono.copyWith(fontSize:11)),
+      for(final row in rows.reversed)Padding(padding:const EdgeInsets.symmetric(vertical:3),child:_allFields(row)),
+      _allFields(Map<String,dynamic>.from(d.forest)..remove('perdida_anual')),
     ]);
   }
   Widget _polygonInventory(HermesReservoirData d){
@@ -137,7 +143,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Text('Inventario de polígonos mensuales',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
       if(items.isEmpty)const Text('No hay inventario de polígonos publicado para este embalse.'),
-      for(final item in items)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text('${item['periodo_id']??'Sin periodo'} · ${item['calidad']??'calidad no informada'} · ${item['version']??'versión no informada'}',style:const TextStyle(fontSize:12))),
+      for(final item in items)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:_allFields(item)),
     ]);
   }
   Widget _sceneRecords(HermesReservoirData d){
@@ -152,6 +158,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         Wrap(spacing:10,runSpacing:4,children:[Text(date(row['fecha']),style:const TextStyle(fontSize:12)),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),Text(row['calidad'] as String? ?? '',style:const TextStyle(fontSize:10))]),
         if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),
         Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4)),
+        _allFields(row),
       ])),
     ]);
   }

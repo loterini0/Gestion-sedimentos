@@ -5,6 +5,7 @@ const ASSET_PATH=/^(amani|betania)\/capas\/\d{4}-\d{2}_(?:rgb|ndti|ndwi|ndci|rf|
 const POLYGON_PERIOD=/^\d{4}-\d{2}\.geojson$/;
 const TTL=60*60*1000, STALE=24*60*60*1000, MAX_BYTES=15*1024*1024;
 type Cached={body:ArrayBuffer;contentType:string;expires:number;staleUntil:number};
+class UpstreamError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
 const cache=new Map<string,Cached>();
 const inflight=new Map<string,Promise<Cached>>();
 const headers=(contentType:string,stale=false)=>({'Content-Type':contentType,'Cache-Control':'public, max-age=300, s-maxage=3600','X-Content-Type-Options':'nosniff','X-Hermes-Cache':stale?'stale':'fresh'});
@@ -18,8 +19,8 @@ async function load(key:string,fetcher:typeof fetch,accept:string):Promise<Cache
    try{
     response=await fetcher(new URL(key,HERMES_BASE),{headers:{Accept:accept},signal:AbortSignal.timeout(9000),redirect:'error'});
     if(response.ok)break;
-    if(response.status<500&&response.status!==429)throw new Error('Fuente HERMES no disponible.');
-   }catch(error){if(attempt===2)throw error;}
+    if(response.status<500&&response.status!==429)throw new UpstreamError('Fuente HERMES no disponible.',response.status);
+   }catch(error){if(error instanceof UpstreamError||attempt===2)throw error;}
    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
   }
   if(!response?.ok)throw new Error('Fuente HERMES no disponible.');
@@ -68,12 +69,13 @@ export async function hermesPublicApi(request:Request,fetcher:typeof fetch=fetch
     ?new TextEncoder().encode(JSON.stringify(rewriteLayerUrls(JSON.parse(new TextDecoder().decode(item.body)),parts[4]))).buffer
     :item.body;
   return new Response(request.method==='HEAD'?null:body,{status:200,headers:headers(item.contentType)});
- }catch{
+ }catch(error){
   const fallback=cache.get(key);
   if(fallback&&fallback.staleUntil>Date.now()){
    const staleBody=accept==='application/json'&&key.endsWith('/capas.json')?new TextEncoder().encode(JSON.stringify(rewriteLayerUrls(JSON.parse(new TextDecoder().decode(fallback.body)),parts[4]))).buffer:fallback.body;
    return new Response(request.method==='HEAD'?null:staleBody,{status:200,headers:headers(fallback.contentType,true)});
   }
+  if(error instanceof UpstreamError&&error.status===404)return jsonError('Recurso no publicado por HERMES.',404);
   return jsonError('No fue posible consultar HERMES. Intente más tarde.',503);
  }
 }

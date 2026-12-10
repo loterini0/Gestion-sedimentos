@@ -70,7 +70,7 @@ export default function LandingPreview() {
               </article>
             ))}
           </div>
-          <p className="lp-data-note">La disponibilidad de cada variable, periodo y producto se consulta dentro de la plataforma. Los indicadores conservan su clasificación y procedencia; los productos sin calibración no se presentan como mediciones directas de concentración.</p>
+          <p className="lp-data-note">El catálogo está preparado para incorporar nuevas áreas de estudio; Amaní y Betania son las disponibles en esta etapa. La disponibilidad de cada variable, periodo y producto se consulta dentro de la plataforma. Los indicadores conservan su clasificación y procedencia; los productos sin calibración no se presentan como mediciones directas de concentración.</p>
         </section>
 
         <section className="lp-access" id="acceso">

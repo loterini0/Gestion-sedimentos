@@ -40,7 +40,7 @@ void main(){
     await tester.scrollUntilVisible(find.text('Capas geográficas'),400,scrollable:find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.text('Capas geográficas'),findsOneWidget);
-    expect(find.textContaining('ndti mediana'),findsOneWidget);
+    expect(find.textContaining('NDTI relativo'),findsOneWidget);
     final layer=find.byKey(const ValueKey('layer-ndti'));
     await tester.ensureVisible(layer);
     await tester.tap(layer);

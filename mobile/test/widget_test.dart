@@ -14,7 +14,7 @@ class FakeHermesClient extends HermesClient {
     final bounds=[[5.4,-74.96],[5.58,-74.88]];
     final layers=_types.map((type)=>{'fecha':'2026-11-01','periodo':'mensual','capa':type,'url':'/api/public/v1/hermes/amani/asset?path=amani/capas/2026-11_$type.png','limites':bounds}).toList();
     return HermesReservoirData(
-      summary:{'embalse':{'id':'amani','nombre':'Embalse Amaní','region':'Caldas','presa':[5.56056,-74.88667],'limites':bounds},'estado_general':'normal','ultima_escena':{'fecha':'2026-12-08','calidad':'no_valido','cobertura_pct':0},'ultima_escena_valida':{'fecha':'2026-11-13'},'indicadores':[],'pronostico':{}},
+      summary:{'embalse':{'id':'amani','nombre':'Embalse Amaní','region':'Caldas','presa':[5.56056,-74.88667],'limites':bounds},'estado_general':'normal','ultima_escena':{'fecha':'2026-12-08','calidad':'no_valido','cobertura_pct':0},'ultima_escena_valida':{'fecha':'2026-11-13'},'indicadores':[],'pronostico':{'periodo':'2026-12','n_referencia':4,'rangos':{'ndti_mediana':[-0.2,0.1]}}},
       monthly:{'registros':[]},alerts:{'activas':[],'historico':[]},
       layers:{'capas':layers,'leyendas':{
         'rgb':{'etiqueta':'Color natural','bandas':['B04','B03','B02']},
@@ -38,6 +38,7 @@ void main(){
     await tester.pump(const Duration(milliseconds:250));
     expect(find.text('Resultados científicos publicados'),findsOneWidget);
     expect(find.text('Capas geográficas'),findsOneWidget);
+    expect(find.textContaining('ndti mediana'),findsOneWidget);
     final layer=find.byKey(const ValueKey('layer-ndti'));
     await tester.ensureVisible(layer);
     await tester.tap(layer);

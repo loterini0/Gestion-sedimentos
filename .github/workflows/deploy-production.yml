@@ -53,13 +53,46 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npm run deploy:external
-      - name: Verificar portal y datos HERMES en producción
+      - name: Verificar portal y catálogo científico en producción
         env:
           BASE_URL: https://gesti-n-sedimentos.jloteror.workers.dev
         run: |
           set -euo pipefail
-          curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/" -o /dev/null
-          curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/hermes" -o /dev/null
-          curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/api/public/v1/hermes/amani/resumen.json" -o /tmp/amani.json
-          curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/api/public/v1/hermes/betania/resumen.json" -o /tmp/betania.json
-          node -e "for (const p of ['/tmp/amani.json','/tmp/betania.json']) { const v=JSON.parse(require('fs').readFileSync(p,'utf8')); if (!v || typeof v !== 'object') process.exit(1); }"
+          for path in / /hermes /api/public/v1/hermes/catalogo /api/public/v1/hermes/estado; do
+            curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL$path" -o /dev/null
+          done
+          for reservoir in amani betania; do
+            curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/api/public/v1/hermes/$reservoir/resumen.json" -o "/tmp/$reservoir-resumen.json"
+            curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/api/public/v1/hermes/$reservoir/capas.json" -o "/tmp/$reservoir-capas.json"
+            curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/api/public/v1/hermes/$reservoir/poligonos.json" -o "/tmp/$reservoir-poligonos.json"
+          done
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          const base = process.env.BASE_URL;
+          const expected = ['rgb', 'ndwi', 'ndti', 'ndci', 'sst', 'rf'];
+          for (const reservoir of ['amani', 'betania']) {
+            const summary = JSON.parse(await readFile(`/tmp/${reservoir}-resumen.json`, 'utf8'));
+            if (!summary || typeof summary !== 'object' || !summary.embalse) throw new Error(`Resumen inválido: ${reservoir}`);
+            const manifest = JSON.parse(await readFile(`/tmp/${reservoir}-capas.json`, 'utf8'));
+            if (!Array.isArray(manifest.capas)) throw new Error(`Manifiesto de capas inválido: ${reservoir}`);
+            for (const kind of expected) {
+              const layer = manifest.capas.find(item => item.capa === kind && typeof item.url === 'string');
+              if (!layer) throw new Error(`Falta capa ${kind}: ${reservoir}`);
+              const assetUrl = new URL(layer.url, base);
+              const response = await fetch(assetUrl);
+              if (!response.ok || !(response.headers.get('content-type') || '').toLowerCase().startsWith('image/png')) {
+                throw new Error(`No se pudo leer PNG ${kind} de ${reservoir}: HTTP ${response.status}`);
+              }
+            }
+            const polygons = JSON.parse(await readFile(`/tmp/${reservoir}-poligonos.json`, 'utf8'));
+            if (!Array.isArray(polygons.poligonos)) throw new Error(`Índice GeoJSON inválido: ${reservoir}`);
+            const polygon = polygons.poligonos.find(item => item.calidad !== 'no_valido' && /^\d{4}-\d{2}$/.test(item.periodo_id || ''));
+            if (polygon) {
+              const response = await fetch(`${base}/api/public/v1/hermes/${reservoir}/poligono/${polygon.periodo_id}.geojson`);
+              if (!response.ok) throw new Error(`GeoJSON mensual no disponible: ${reservoir}/${polygon.periodo_id}`);
+              const geo = await response.json();
+              if (geo.type !== 'FeatureCollection' || !Array.isArray(geo.features)) throw new Error(`GeoJSON inválido: ${reservoir}`);
+            }
+            console.log(`OK Cloudflare: ${reservoir}, resumen, seis capas PNG y GeoJSON mensual`);
+          }
+          NODE

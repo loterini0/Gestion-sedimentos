@@ -13,6 +13,7 @@ class HermesDashboardPage extends StatefulWidget {
   @override State<HermesDashboardPage> createState()=>_HermesDashboardPageState();
 }
 class _HermesDashboardPageState extends State<HermesDashboardPage> {
+  Map<String,dynamic> _asStringMap(dynamic value)=>value is Map?value.map((key,item)=>MapEntry(key.toString(),item)):<String,dynamic>{};
   late final HermesClient client=widget.client??HermesClient();
   HermesReservoirData? data;
   Map<String,dynamic>? status;
@@ -73,8 +74,8 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     ])));
   }
   Widget _qualityBanner(HermesReservoirData d){
-    final latest=d.summary['ultima_escena'] as Map<String,dynamic>? ?? {};
-    final valid=d.summary['ultima_escena_valida'] as Map<String,dynamic>? ??{};
+    final latest=_asStringMap(d.summary['ultima_escena']);
+    final valid=_asStringMap(d.summary['ultima_escena_valida']);
     final quality=latest['calidad']??'sin_dato';
     return TechnicalNote('Última escena: ${date(latest['fecha'])} · ${quality.toString().replaceAll('_',' ')} · cobertura ${value(latest['cobertura_pct'])} %. Última escena válida: ${date(valid['fecha'])}. No se presenta una escena parcial o no válida como medición confiable.');
   }
@@ -92,8 +93,8 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     ])));
   }
   Widget _forecast(HermesReservoirData d){
-    final forecast=d.summary['pronostico'] as Map<String,dynamic>? ?? {};
-    final ranges=forecast['rangos'] as Map<String,dynamic>? ?? {};
+    final forecast=_asStringMap(d.summary['pronostico']);
+    final ranges=_asStringMap(forecast['rangos']);
     if(ranges.isEmpty)return const Text('No hay rangos de pronóstico publicados.');
     return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('Periodo: ${forecast['periodo']??'sin fecha'} · ${forecast['n_referencia']??'—'} observaciones de referencia',style:const TextStyle(fontSize:12)),
@@ -102,7 +103,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     ])));
   }
   Widget _bitacora(HermesReservoirData d){
-    final performance=d.log['desempeno'] as Map<String,dynamic>? ?? {};
+    final performance=_asStringMap(d.log['desempeno']);
     final entries=(d.log['entradas'] as List? ?? const[]).whereType<Map<String,dynamic>>().take(3);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       const Text('Verificación del pronóstico',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),const SizedBox(height:8),

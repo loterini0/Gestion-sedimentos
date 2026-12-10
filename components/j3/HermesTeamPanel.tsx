@@ -1,6 +1,8 @@
 'use client';
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState,type KeyboardEvent,type ReactNode} from 'react';
 import {plotDomain} from '../../lib/platform/scientific-view';
+import {isEnabledReservoir} from '../../lib/platform/reservoir-policy';
+import ReservoirMap,{type MapReservoir} from './ReservoirMap';
 
 /**
  * Datos publicados por HERMES API v1 (procesamiento de Óscar) dentro del espacio del equipo.
@@ -27,6 +29,7 @@ interface Summary{
  embalse?:{id:string;nombre?:string;region?:string;area_referencia_km2?:number|null};generado_utc?:string;estado_general?:string;sintesis?:string;
  ultima_escena?:{fecha?:string;calidad?:string;cobertura_pct?:number|null;edad_dias?:number};ultima_escena_valida?:{fecha?:string;edad_dias?:number};
  indicadores?:Indicator[];alertas_activas?:Alert[];pronostico?:Forecast;
+ version_procesamiento?:string;version?:string;
  calidad_global?:{meses_con_escenas?:number;meses_validos?:number;meses_parciales?:number;meses_no_validos?:number;cobertura_valida_mediana_pct?:number;area_agua_s2_mediana_validos_km2?:number;cuenca_km2?:number;escala_m?:number};
 }
 interface SeriesRow{fecha:string;variable:string;valor:number|null;unidad?:string;tipo_dato?:string;fuente?:string;calidad?:string;cobertura_pct?:number|null;n_escenas?:number|null;version?:string;nota?:string|null}
@@ -35,7 +38,7 @@ interface Alerts{metodo?:Method;activas?:Alert[];historico?:Alert[]}
 interface LogEntry{fecha:string;observado?:Record<string,number|null>;esperado?:Record<string,Range>;verificacion?:Record<string,boolean|null>;aciertos?:number;evaluados?:number;texto?:string}
 interface Bitacora{metodo?:Method;desempeno?:{aciertos?:number;evaluaciones?:number;tasa?:number};pronostico?:Forecast;entradas?:LogEntry[]}
 interface VariableInfo{id:string;nombre?:string;grupo?:string;unidad?:string;tipo_dato?:string;simple?:string;formula?:string}
-interface Catalog{embalses?:{id:string;nombre?:string;region?:string}[];variables?:VariableInfo[];valores_calidad?:Record<string,string>}
+interface Catalog{embalses?:{id:string;nombre?:string;region?:string;presa?:[number,number]}[];variables?:VariableInfo[];valores_calidad?:Record<string,string>}
 interface Bundle{summary:Summary;monthly:SeriesRow[];alerts:Alerts;bitacora:Bitacora;partial:string[]}
 
 const MONTHS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -45,7 +48,8 @@ const TYPE:Record<string,string>={observado:'Observado',estimado_no_calibrado:'E
 const GROUPS:Record<string,string>={sedimento:'Sedimento y turbidez',agua:'Espejo de agua',algas:'Algas',calidad:'Calidad de la observación',clima:'Lluvia',cuenca:'Cuenca aportante',otros:'Otras variables'};
 const GROUP_ORDER=['sedimento','agua','algas','calidad','clima','cuenca','otros'];
 const KEY_VARIABLES=['ndti_mediana','area_agua','ndci_mediana','lluvia_cuenca_7d'];
-const FALLBACK=[{id:'amani',nombre:'Embalse Amaní',region:'Caldas'},{id:'betania',nombre:'Embalse de Betania',region:'Huila'}];
+const FALLBACK:{id:string;nombre?:string;region?:string;presa?:[number,number]}[]=[{id:'amani',nombre:'Embalse Amaní',region:'Caldas'}];
+const DEMO_TYPES=new Set(['demostracion','demo','simulado']);
 
 export const unitLabel=(u?:string)=>u==='km2'?'km²':u==='adimensional'?'':u??'';
 export function fmt(v:number|null|undefined,unit?:string){
@@ -60,7 +64,7 @@ const ageLabel=(days?:number)=>days==null?'':days===0?'hoy':days===1?'hace 1 dí
 const generatedLabel=(s?:string)=>{if(!s)return 'sin fecha';const d=new Date(s);return isNaN(d.getTime())?s:d.toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Bogota'});};
 const monthIndex=(s:string)=>Number(s.slice(0,4))*12+Number(s.slice(5,7))-1;
 
-function Chip({tone,children}:{tone:string;children:React.ReactNode}){return <span className={'hx-chip hx-'+tone}>{children}</span>;}
+function Chip({tone,children}:{tone:string;children:ReactNode}){return <span className={'hx-chip hx-'+tone}>{children}</span>;}
 const QualityChip=({value}:{value?:string})=>{const q=QUALITY[value??'']??[value?value.replace('_',' '):'Sin calidad','neutral'];return <Chip tone={q[1]}>{q[0]}</Chip>;};
 const LevelChip=({value}:{value?:string})=>{const l=LEVEL[value??'']??[value??'Sin nivel','neutral'];return <Chip tone={l[1]}>{l[0]}</Chip>;};
 const TypeChip=({value}:{value?:string})=>!value||value==='observado'?null:<Chip tone={value==='estimado_no_calibrado'?'warn':'neutral'}>{TYPE[value]??value}</Chip>;
@@ -72,10 +76,24 @@ async function getJson<T>(path:string,signal:AbortSignal,fresh=false):Promise<T>
  return body;
 }
 
+function Kpi({label,indicator:i,version,children,bare}:{label:string;indicator:Indicator;version?:string;children?:ReactNode;bare?:boolean}){
+ const unit=unitLabel(i.unidad)||(i.unidad==='adimensional'||!i.unidad?'índice adimensional':'');
+ const demo=DEMO_TYPES.has(i.tipo_dato??'');
+ const body=<>
+  <span className="hx-label">{label}{demo&&<span className="ui-badge ui-badge-demo">Demo</span>}</span>
+  <strong className="hx-value">{fmt(i.valor,i.unidad)}<small>{unit}</small></strong>
+  <dl className="kpi-meta"><div><dt>Fecha</dt><dd>{i.fecha?<time dateTime={i.fecha}>{dayLabel(i.fecha)}</time>:'—'}</dd></div><div><dt>Modelo</dt><dd>{version??'No aplica'}</dd></div></dl>
+  {children&&<span className="hx-row">{children}</span>}
+ </>;
+ return bare?body:<div className="kpi">{body}</div>;
+}
+
 function SeriesChart({rows,unit,label}:{rows:SeriesRow[];unit?:string;label:string}){
+ const [hover,setHover]=useState<number|null>(null);
+ const svg=useRef<SVGSVGElement>(null);
  const plotted=rows.filter(r=>r.calidad!=='no_valido'&&r.valor!=null&&Number.isFinite(r.valor));
  if(!plotted.length)return <p className="hx-empty">No hay valores válidos o parciales de esta variable en el periodo elegido.</p>;
- const W=760,H=250,L=64,R=18,T=18,B=40;
+ const W=760,H=260,L=64,R=18,T=22,B=40;
  const first=monthIndex(rows[0].fecha),last=monthIndex(rows[rows.length-1].fecha),span=Math.max(last-first,1);
  const {min,max}=plotDomain(plotted.map(r=>r.valor as number)),range=max-min||1;
  const x=(d:string)=>L+(monthIndex(d)-first)*(W-L-R)/span,y=(v:number)=>T+(max-v)*(H-T-B)/range;
@@ -85,15 +103,28 @@ function SeriesChart({rows,unit,label}:{rows:SeriesRow[];unit?:string;label:stri
   if(ok)current.push(x(r.fecha).toFixed(1)+','+y(r.valor as number).toFixed(1));prev=ok?m:null;}
  if(current.length)segments.push(current);
  const ticks=[max,(max+min)/2,min];const step=Math.max(1,Math.ceil(rows.length/7));
- return <svg className="hx-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Serie mensual de ${label}. Los meses sin dato válido interrumpen la línea; los parciales se muestran con círculo abierto.`}>
-  {ticks.map((t,i)=><g key={i}><line x1={L} x2={W-R} y1={y(t)} y2={y(t)} className="hx-grid"/><text x={L-8} y={y(t)+4} textAnchor="end">{fmt(t,unit)}</text></g>)}
-  {segments.map((s,i)=>s.length>1?<polyline key={i} points={s.join(' ')} className="hx-line"/>:null)}
-  {rows.map((r,i)=>{const ok=r.calidad!=='no_valido'&&r.valor!=null&&Number.isFinite(r.valor);return <g key={r.fecha}>
-   {ok&&<circle cx={x(r.fecha)} cy={y(r.valor as number)} r={r.calidad==='parcial'?4.5:4} className={r.calidad==='parcial'?'hx-dot-partial':'hx-dot'}><title>{monthLabel(r.fecha)}: {withUnit(r.valor,r.unidad)} · {QUALITY[r.calidad??'']?.[0]??r.calidad}</title></circle>}
-   {!ok&&<line x1={x(r.fecha)} x2={x(r.fecha)} y1={H-B-6} y2={H-B} className="hx-gap"><title>{monthLabel(r.fecha)}: sin dato válido</title></line>}
-   {i%step===0&&<text x={x(r.fecha)} y={H-14} textAnchor="middle">{monthLabel(r.fecha)}</text>}
-  </g>;})}
- </svg>;
+ const nearest=(clientX:number)=>{const box=svg.current?.getBoundingClientRect();if(!box||!box.width)return null;const px=(clientX-box.left)*W/box.width;let best=0,dist=Infinity;rows.forEach((r,k)=>{const d=Math.abs(x(r.fecha)-px);if(d<dist){dist=d;best=k;}});return best;};
+ const key=(e:KeyboardEvent)=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();setHover(h=>{const base=h??(e.key==='ArrowRight'?-1:rows.length);return Math.min(rows.length-1,Math.max(0,base+(e.key==='ArrowRight'?1:-1)));});}else if(e.key==='Home'){e.preventDefault();setHover(0);}else if(e.key==='End'){e.preventDefault();setHover(rows.length-1);}else if(e.key==='Escape')setHover(null);};
+ const h=hover!=null?rows[hover]:null;const hOk=!!h&&h.calidad!=='no_valido'&&h.valor!=null&&Number.isFinite(h.valor);
+ const hx=h?x(h.fecha):0,hy=hOk?y(h!.valor as number):T;
+ const tipW=190,tipX=Math.min(Math.max(hx-tipW/2,L),W-R-tipW);
+ return <div className="hx-chart-box">
+  <svg ref={svg} className="hx-chart" viewBox={`0 0 ${W} ${H}`} role="img" tabIndex={0} aria-label={`Serie mensual de ${label}. Use las flechas izquierda y derecha para recorrer los meses. Los meses sin dato válido interrumpen la línea; los parciales se muestran con círculo abierto.`}
+   onMouseMove={e=>setHover(nearest(e.clientX))} onMouseLeave={()=>setHover(null)} onTouchStart={e=>setHover(nearest(e.touches[0].clientX))} onTouchMove={e=>setHover(nearest(e.touches[0].clientX))} onKeyDown={key} onBlur={()=>setHover(null)}>
+   <defs><linearGradient id="hx-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" className="hx-area-top"/><stop offset="100%" className="hx-area-bottom"/></linearGradient></defs>
+   {ticks.map((t,i)=><g key={i}><line x1={L} x2={W-R} y1={y(t)} y2={y(t)} className="hx-grid"/><text x={L-8} y={y(t)+4} textAnchor="end">{fmt(t,unit)}</text></g>)}
+   {segments.map((sg,i)=>sg.length>1?<polygon key={'a'+i} points={sg[0].split(',')[0]+','+(H-B)+' '+sg.join(' ')+' '+sg[sg.length-1].split(',')[0]+','+(H-B)} className="hx-area"/>:null)}
+   {segments.map((sg,i)=>sg.length>1?<polyline key={i} points={sg.join(' ')} className="hx-line" pathLength={1}/>:null)}
+   {rows.map((r,i)=>{const ok=r.calidad!=='no_valido'&&r.valor!=null&&Number.isFinite(r.valor);return <g key={r.fecha}>
+    {ok&&<circle cx={x(r.fecha)} cy={y(r.valor as number)} r={hover===i?6.5:r.calidad==='parcial'?4.5:4} className={r.calidad==='parcial'?'hx-dot-partial':'hx-dot'}/>}
+    {!ok&&<line x1={x(r.fecha)} x2={x(r.fecha)} y1={H-B-6} y2={H-B} className="hx-gap"/>}
+    {i%step===0&&<text x={x(r.fecha)} y={H-14} textAnchor="middle">{monthLabel(r.fecha)}</text>}
+   </g>;})}
+   {h&&<g className="hx-cross" pointerEvents="none"><line x1={hx} x2={hx} y1={T} y2={H-B}/>{hOk&&<line x1={L} x2={W-R} y1={hy} y2={hy}/>}
+    <g transform={`translate(${tipX},${Math.max(T,Math.min(hy-62,H-B-58))})`}><rect width={tipW} height={52} rx={8} className="hx-tip"/><text x={10} y={20} className="hx-tip-title">{monthLabel(h.fecha)}</text><text x={10} y={40} className="hx-tip-value">{hOk?withUnit(h.valor,h.unidad):'Sin dato válido'} · {QUALITY[h.calidad??'']?.[0]??h.calidad??'—'}</text></g></g>}
+  </svg>
+  <p className="p-sr-only" aria-live="polite">{h?`${monthLabel(h.fecha)}: ${hOk?withUnit(h.valor,h.unidad):'sin dato válido'}`:''}</p>
+ </div>;
 }
 
 function QualityBar({valid=0,partial=0,invalid=0}:{valid?:number;partial?:number;invalid?:number}){
@@ -109,8 +140,9 @@ export default function HermesTeamPanel({view,authorized,reservoir,onReservoir,o
  const [error,setError]=useState('');const [busy,setBusy]=useState(true);const [refresh,setRefresh]=useState(0);
  const cache=useRef(new Map<string,Bundle>());
  const [variable,setVariable]=useState('ndti_mediana');const [year,setYear]=useState('todos');
- const options=useMemo(()=>{const all=catalog?.embalses?.length?catalog.embalses:FALLBACK;const mine=all.filter(r=>authorized.includes(r.id));return mine.length?mine:all;},[catalog,authorized]);
- const limited=options.length<(catalog?.embalses?.length??FALLBACK.length);
+ const options=useMemo(()=>{const all=(catalog?.embalses?.length?catalog.embalses:FALLBACK).filter(r=>isEnabledReservoir(r.id));const mine=all.filter(r=>authorized.includes(r.id));return mine.length?mine:all;},[catalog,authorized]);
+ const limited=options.length<(catalog?.embalses?.filter(r=>isEnabledReservoir(r.id)).length??FALLBACK.length);
+ const mapReservoirs=useMemo<MapReservoir[]>(()=>options.map(o=>({id:o.id,name:o.nombre??o.id,region:o.region,dam:Array.isArray(o.presa)&&o.presa.length===2?o.presa:undefined})),[options]);
  const active=options.some(r=>r.id===reservoir)?reservoir:options[0]?.id??'';
  useEffect(()=>{if(active&&active!==reservoir)onReservoir(active);},[active,reservoir,onReservoir]);
  useEffect(()=>{const c=new AbortController();getJson<Catalog>('catalogo',c.signal).then(d=>{if(!c.signal.aborted)setCatalog(d);}).catch(()=>{});return()=>c.abort();},[]);
@@ -139,6 +171,9 @@ export default function HermesTeamPanel({view,authorized,reservoir,onReservoir,o
   const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`hermes-${active}-${variable}-${year}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  const indicators=s?.indicadores??[];
+ const versions=useMemo(()=>{const m=new Map<string,string>();for(const r of bundle?.monthly??[])if(r.version)m.set(r.variable+'|'+r.fecha.slice(0,7),r.version);const latest=new Map<string,string>();for(const r of bundle?.monthly??[])if(r.version)latest.set(r.variable,r.version);return {m,latest};},[bundle]);
+ const modelVersion=(variable:string,fecha?:string)=>versions.m.get(variable+'|'+(fecha??'').slice(0,7))??versions.latest.get(variable)??s?.version_procesamiento??s?.version;
+ const demoShown=indicators.some(i=>DEMO_TYPES.has(i.tipo_dato??''))||(bundle?.monthly??[]).some(r=>DEMO_TYPES.has(r.tipo_dato??''));
  const groupedIndicators=GROUP_ORDER.map(g=>({group:g,items:indicators.filter(i=>{const grp=variables.get(i.variable)?.grupo??'otros';return (GROUP_ORDER.includes(grp)?grp:'otros')===g;})})).filter(g=>g.items.length);
  const activeAlerts=bundle?.alerts.activas??s?.alertas_activas??[];
  const history=(bundle?.alerts.historico??[]).filter(a=>inYear(a.fecha)).slice().sort((a,b)=>(b.fecha??'').localeCompare(a.fecha??''));
@@ -157,13 +192,17 @@ export default function HermesTeamPanel({view,authorized,reservoir,onReservoir,o
   </div>
   {limited&&<p className="hx-note">Se muestran solo los embalses autorizados para su cuenta.</p>}
   {error&&<div className="hx-alert" role="alert"><strong>No fue posible consultar HERMES.</strong> {error} <button type="button" className="hx-link" onClick={()=>setRefresh(r=>r+1)}>Reintentar</button></div>}
-  {busy&&<div className="hx-loading" role="status">Consultando los datos publicados de {reservoirName}…</div>}
+  {busy&&<div className="hx-skeleton" role="status" aria-live="polite"><span className="p-sr-only">Consultando los datos publicados de {reservoirName}…</span><div className="skeleton sk-hero"/><div className="sk-row">{[0,1,2,3].map(i=><div key={i} className="skeleton sk-card"/>)}</div><div className="skeleton sk-block"/></div>}
+  {demoShown&&<div className="ui-alert ui-alert-demo" role="note"><span className="ui-badge ui-badge-demo">Datos de demostración</span> Algunos valores de {reservoirName} son de demostración o simulados; no los use para decisiones operativas.</div>}
   {bundle&&bundle.partial.length>0&&<p className="hx-note" role="status">Algunas secciones no respondieron ({bundle.partial.join(', ')}). Se muestra el resto de la información publicada.</p>}
 
   {bundle&&s&&view==='hermes-resumen'&&<>
    <article className="hx-hero">
     <div className="hx-hero-head"><div><p className="hx-eyebrow">Estado publicado</p><h2>{reservoirName}</h2><p className="hx-muted">{s.embalse?.region}{s.embalse?.area_referencia_km2?` · área de referencia ${fmt(s.embalse.area_referencia_km2)} km²`:''}</p></div><LevelChip value={s.estado_general}/></div>
     {s.sintesis&&<p className="hx-synthesis">{s.sintesis}</p>}
+   </article>
+   <article className="hx-card hx-select-map"><div className="hx-card-head"><div><h3>Seleccione el embalse en el mapa</h3><p className="hx-fine">Imagen satelital, última composición RGB de HERMES y contorno del espejo de agua. El selector superior y el mapa están sincronizados.</p></div>{goto('hermes-mapa','Abrir el visor de capas')}</div>
+    <ReservoirMap reservoirs={mapReservoirs} selected={active} onSelect={onReservoir}/>
    </article>
    <div className="hx-stats">
     <article><span className="hx-label">Última escena válida</span><strong>{dayLabel(s.ultima_escena_valida?.fecha)}</strong><span className="hx-muted">{ageLabel(s.ultima_escena_valida?.edad_dias)}</span></article>
@@ -172,7 +211,7 @@ export default function HermesTeamPanel({view,authorized,reservoir,onReservoir,o
     <article><span className="hx-label">Pronóstico</span><strong>{monthLabel(forecast?.periodo)}</strong>{goto('hermes-pronostico','Ver rango esperado')}</article>
    </div>
    <article className="hx-card"><div className="hx-card-head"><div><h3>Indicadores clave</h3><p className="hx-fine">Valores de la última escena válida. La síntesis de arriba y las series usan el valor mensual.</p></div>{goto('hermes-indicadores',`Ver los ${indicators.length} indicadores`)}</div>
-    <div className="hx-key">{KEY_VARIABLES.map(id=>indicators.find(i=>i.variable===id)).filter((i):i is Indicator=>!!i).map(i=><div key={i.variable}><span className="hx-label">{nameOf(i.variable,i.nombre)}</span><strong>{fmt(i.valor,i.unidad)}<small>{unitLabel(i.unidad)}</small></strong><span className="hx-row"><LevelChip value={i.nivel}/><span className="hx-muted">{dayLabel(i.fecha)}</span></span></div>)}</div>
+    <div className="hx-key">{KEY_VARIABLES.map(id=>indicators.find(i=>i.variable===id)).filter((i):i is Indicator=>!!i).map(i=><Kpi key={i.variable} label={nameOf(i.variable,i.nombre)} indicator={i} version={modelVersion(i.variable,i.fecha)}><LevelChip value={i.nivel}/><TypeChip value={i.tipo_dato}/></Kpi>)}</div>
    </article>
    {q&&<article className="hx-card"><div className="hx-card-head"><h3>Calidad de la observación</h3><span className="hx-muted">Todo el periodo publicado</span></div>
     <QualityBar valid={q.meses_validos} partial={q.meses_parciales} invalid={q.meses_no_validos}/>
@@ -185,11 +224,9 @@ export default function HermesTeamPanel({view,authorized,reservoir,onReservoir,o
   {bundle&&s&&view==='hermes-indicadores'&&<>
    <p className="hx-note">NDTI y NDCI son índices relativos sin calibrar: comparan meses de un mismo embalse, no expresan concentración. Los valores «Estimado, sin calibrar» usan coeficientes de literatura sin muestras de campo.</p>
    {groupedIndicators.length?<div className="hx-groups">{groupedIndicators.map(g=><section key={g.group} className="hx-group" style={{flex:g.items.length>=3?'1 1 100%':`${g.items.length} 1 ${g.items.length*250+(g.items.length-1)*12}px`}} aria-labelledby={'grp-'+g.group}><h3 id={'grp-'+g.group}>{GROUPS[g.group]}</h3><div className="hx-indicators">{g.items.map(i=>{const info=variables.get(i.variable);return <article key={i.variable} className="hx-indicator">
-    <span className="hx-label">{nameOf(i.variable,i.nombre)}</span>
-    <strong className="hx-value">{fmt(i.valor,i.unidad)}<small>{unitLabel(i.unidad)||'índice'}</small></strong>
-    <span className="hx-row"><QualityChip value={i.calidad}/><LevelChip value={i.nivel}/><TypeChip value={i.tipo_dato}/></span>
+    <Kpi bare label={nameOf(i.variable,i.nombre)} indicator={i} version={modelVersion(i.variable,i.fecha)}><QualityChip value={i.calidad}/><LevelChip value={i.nivel}/><TypeChip value={i.tipo_dato}/></Kpi>
     {info?.simple&&<p>{info.simple}</p>}
-    <span className="hx-fine">{dayLabel(i.fecha)}{i.z_robusto!=null&&<> · z robusto {fmt(i.z_robusto)}</>}</span>
+    {i.z_robusto!=null&&<span className="hx-fine">z robusto {fmt(i.z_robusto)}</span>}
     <button type="button" className="hx-link" onClick={()=>{setVariable(i.variable);onNavigate('hermes-series');}}>Ver su serie <span aria-hidden="true">→</span></button>
    </article>;})}</div></section>)}</div>:<p className="hx-empty">HERMES no publicó indicadores para este embalse.</p>}
   </>}

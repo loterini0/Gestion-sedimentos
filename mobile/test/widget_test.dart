@@ -32,12 +32,12 @@ class FakeHermesClient extends HermesClient {
 
 void main(){
   testWidgets('visor HERMES expone las seis capas, selector temporal y controles cartográficos',(tester)async{
-    tester.view.physicalSize=const Size(390,844);
+    tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home:HermesDashboardPage(client:FakeHermesClient(),networkLayers:false)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds:250));
     expect(find.text('Resultados científicos publicados'),findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Capas geográficas'),400,scrollable:find.byType(Scrollable).first);
+    await tester.tap(find.text('Mapa'));
     await tester.pumpAndSettle();
     expect(find.text('Capas geográficas'),findsOneWidget);
     expect(find.textContaining('Indicador relativo, sin calibrar'),findsOneWidget);
@@ -63,7 +63,7 @@ void main(){
     await tester.pumpWidget(MaterialApp(home:MediaQuery(data:const MediaQueryData(size:Size(320,900),textScaler:TextScaler.linear(1.5)),child:HermesDashboardPage(client:FakeHermesClient(),networkLayers:false))));
     await tester.pump();
     await tester.pump(const Duration(milliseconds:250));
-    await tester.scrollUntilVisible(find.text('Capas geográficas'),400,scrollable:find.byType(Scrollable).first);
+    await tester.tap(find.text('Mapa'));
     await tester.pumpAndSettle();
     expect(find.text('Capas geográficas'),findsOneWidget);
     expect(tester.takeException(),isNull);

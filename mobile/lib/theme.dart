@@ -1,24 +1,24 @@
 import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
-const forest=Color(0xff1b4332),graphite=Color(0xff0f172a),slate=Color(0xff475569);
+const forest=Color(0xff0b6b66),graphite=Color(0xff0e2430),slate=Color(0xff526977);
 const mono=TextStyle(fontFamily:'IBM Plex Mono',fontFeatures:[FontFeature.tabularFigures()]);
 ThemeData scientificTheme(Brightness brightness,{bool highContrast=false}) {
   final dark=brightness==Brightness.dark;
   final scheme=ColorScheme.fromSeed(seedColor:forest,brightness:brightness).copyWith(
-    primary:dark?const Color(0xffb0cfbc):forest,onPrimary:dark?graphite:Colors.white,
-    surface:dark?const Color(0xff151f26):Colors.white,
-    onSurface:dark?const Color(0xfff1f5f9):graphite,
-    onSurfaceVariant:dark?const Color(0xffc0ccd5):slate,
+    primary:dark?const Color(0xff5cc8b8):forest,onPrimary:dark?graphite:Colors.white,
+    surface:dark?const Color(0xff15222a):Colors.white,
+    onSurface:dark?const Color(0xffe6eef2):graphite,
+    onSurfaceVariant:dark?const Color(0xff9db0bb):slate,
     outline:highContrast?(dark?Colors.white:graphite):(dark?const Color(0xff7e919e):const Color(0xff64748b)),
-    outlineVariant:dark?const Color(0xff354651):const Color(0xffe2e8f0));
-  return ThemeData(useMaterial3:true,brightness:brightness,colorScheme:scheme,fontFamily:'IBM Plex Sans',
-    scaffoldBackgroundColor:dark?const Color(0xff0f171e):const Color(0xfffafafa),
+    outlineVariant:dark?const Color(0xff2c3e49):const Color(0xffd8e3e8));
+  return ThemeData(useMaterial3:true,brightness:brightness,colorScheme:scheme,
+    scaffoldBackgroundColor:dark?const Color(0xff0d161c):const Color(0xfff4f8fa),
     appBarTheme:AppBarTheme(backgroundColor:scheme.surface,foregroundColor:scheme.onSurface,elevation:0,scrolledUnderElevation:0),
-    cardTheme:CardThemeData(elevation:0,margin:EdgeInsets.zero,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4),side:BorderSide(color:scheme.outlineVariant)),color:scheme.surface),
+    cardTheme:CardThemeData(elevation:0,margin:EdgeInsets.zero,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:BorderSide(color:scheme.outlineVariant)),color:scheme.surface),
     dividerTheme:DividerThemeData(color:scheme.outlineVariant,space:1),
-    inputDecorationTheme:InputDecorationTheme(isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(4))),
-    filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(minimumSize:const Size(44,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)))),
-    outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(minimumSize:const Size(44,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(4)))),
+    inputDecorationTheme:InputDecorationTheme(isDense:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10))),
+    filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(minimumSize:const Size(44,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)))),
+    outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(minimumSize:const Size(44,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)))),
     navigationBarTheme:NavigationBarThemeData(backgroundColor:scheme.surface,indicatorColor:scheme.primary.withValues(alpha:.1),labelTextStyle:WidgetStateProperty.all(const TextStyle(fontSize:12))));
 }
 String month(String date) {

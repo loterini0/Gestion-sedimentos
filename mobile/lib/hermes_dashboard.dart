@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'hermes_api.dart';
 import 'data.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 class HermesDashboardPage extends StatefulWidget {
   const HermesDashboardPage({super.key,this.client,this.networkLayers=true,this.onAccessibility,this.onTheme,this.dark=false});
@@ -35,14 +36,14 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       setState(()=>reservoirs=((catalog['embalses'] as List?)??const[]).whereType<Map<String,dynamic>>().toList());
       final next=values[2] as HermesReservoirData;
       setState(()=>data=next);
-      if(status?['exito']==false||client.lastFetchWasStale){setState(()=>message='');}
-      else setState(()=>message='');
-    }catch(e){if(mounted)setState(()=>message='');}
+      if(client.lastFetchWasStale)_notice('Sin conexión: se muestran los últimos datos guardados.');
+      }catch(e){if(mounted&&data!=null)_notice('No se pudo actualizar. Intente de nuevo.');}
     finally{if(mounted)setState(()=>loading=false);}
   }
+  void _notice(String text)=>ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(behavior:SnackBarBehavior.floating,content:Text(text)));
   String value(dynamic v)=>v is num?v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'),'').replaceFirst(RegExp(r'\.$'),'').replaceAll('.',','):'—';
   String date(dynamic v)=>v is String&&v.length>=10?v.substring(0,10):'Sin fecha';
-  Widget _allFields(Map<String,dynamic> item){if(item.isEmpty)return const SizedBox.shrink();return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[for(final entry in item.entries)Padding(padding:const EdgeInsets.symmetric(vertical:2),child:Text('${entry.key.replaceAll('_',' ')}: ${entry.value??'—'}',style:const TextStyle(fontSize:11,height:1.45)))]);}
+  Widget _allFields(Map<String,dynamic> item)=>item.isEmpty?const SizedBox.shrink():RecordCard(item);
   @override Widget build(BuildContext context){
     final d=data;
     final colors=Theme.of(context).colorScheme;
@@ -67,7 +68,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         ]))
         :Column(children:[
           _reservoirHeader(d),
-          Expanded(child:_tabContent(d)),
+          Expanded(child:AnimatedSwitcher(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:220),child:KeyedSubtree(key:ValueKey('$reservoir-$activeTab'),child:_tabContent(d)))),
         ]),
       ),
       bottomNavigationBar:d==null?null:NavigationBar(
@@ -117,7 +118,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       default:return _homeTab(d);
     }
   }
-  Widget _page(List<Widget> children)=>ListView(padding:const EdgeInsets.fromLTRB(16,16,16,28),children:children);
+  Widget _page(List<Widget> children)=>RefreshIndicator(onRefresh:refresh,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.fromLTRB(16,16,16,28),children:children));
   Widget _sectionTitle(String title,String subtitle,{IconData? icon}){
     return Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[
       if(icon!=null)Padding(padding:const EdgeInsets.only(right:9),child:Icon(icon,size:21,color:Theme.of(context).colorScheme.primary)),
@@ -131,32 +132,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     final name=d.summary['embalse']?['nombre'] as String? ?? reservoir;
     final state=(d.summary['estado_general']??'Sin estado publicado').toString().replaceAll('_',' ');
     return _page([
-      Card(
-        clipBehavior:Clip.antiAlias,
-        child:Container(
-          decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Theme.of(context).colorScheme.primaryContainer,Theme.of(context).colorScheme.surfaceContainerHighest])),
-          padding:const EdgeInsets.all(18),
-          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Row(children:[
-              const Icon(Icons.satellite_alt,size:18),const SizedBox(width:8),
-              Text('OBSERVACIÓN SATELITAL · HERMES API V1',style:Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing:1,fontWeight:FontWeight.w700)),
-            ]),
-            const SizedBox(height:14),
-            Text(name,style:Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight:FontWeight.w700)),
-            const SizedBox(height:5),
-            Text(state,style:Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height:10),
-            Text(d.summary['sintesis'] as String? ?? 'Consulta de resultados científicos publicados para este embalse.',style:Theme.of(context).textTheme.bodyMedium?.copyWith(height:1.5)),
-            const SizedBox(height:12),
-            Row(children:[
-              const Icon(Icons.schedule,size:14),const SizedBox(width:5),
-              Expanded(child:Text('Actualizado: ${d.generatedUtc} UTC',style:Theme.of(context).textTheme.labelSmall)),
-              const Icon(Icons.cloud_done_outlined,size:16),const SizedBox(width:4),
-              const Text('Fuente conectada',style:TextStyle(fontSize:11,fontWeight:FontWeight.w600)),
-            ]),
-          ]),
-        ),
-      ),
+      HeroCard(name:name,state:state,summary:d.summary['sintesis'] as String? ?? 'Consulta de este embalse.',updated:'Actualizado: ${d.generatedUtc} UTC'),
       const SizedBox(height:18),
       _qualityBanner(d),
       const SizedBox(height:18),
@@ -207,7 +183,7 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
     _bitacora(d),
   ]);
   Widget _mapTab(HermesReservoirData d)=>_page([
-    _sectionTitle('Explorador geográfico','Capas satelitales y polígonos publicados',icon:Icons.map_outlined),
+    _sectionTitle('Capas geográficas','Capas satelitales y polígonos publicados',icon:Icons.map_outlined),
     _map(d),
     const SizedBox(height:16),
     const TechnicalNote('Las capas se muestran tal como fueron publicadas por HERMES. La visualización no recalcula los indicadores ni reemplaza productos ausentes.'),
@@ -324,27 +300,20 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
       const Text('Observaciones por escena',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
       if(vars.isNotEmpty)DropdownButtonFormField<String>(key:ValueKey('scene-variable-$sceneVariable'),initialValue:sceneVariable,isExpanded:true,decoration:const InputDecoration(labelText:'Variable de escena'),items:vars.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>sceneVariable=v);}),
       if(rows.isEmpty)const Text('No hay observaciones individuales disponibles para esta variable.'),
-      for(final row in rows)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Wrap(spacing:10,runSpacing:4,children:[Text(date(row['fecha']),style:const TextStyle(fontSize:12)),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),Text(row['calidad'] as String? ?? '',style:const TextStyle(fontSize:10))]),
-        if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),
-        Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4)),
-        _allFields(row),
-      ])),
+      for(final row in rows)RecordCard(row),
     ]);
   }
   Widget _series(HermesReservoirData d){
-    final colors=Theme.of(context).colorScheme;
-    final vars=(d.monthly['registros'] as List? ?? const[]).whereType<Map<String,dynamic>>().map((r)=>r['variable'] as String).where((v)=>v.isNotEmpty).toSet().toList()..sort();
-    if(vars.isEmpty)return const TechnicalNote('No hay una serie mensual publicada para este embalse. Las demás capas y productos disponibles se mantienen visibles.');
+    final vars=d.monthlyRecords.map((r)=>r['variable'] as String? ??'').where((v)=>v.isNotEmpty).toSet().toList()..sort();
+    if(vars.isEmpty)return const TechnicalNote('No hay una serie mensual publicada para este embalse.');
     if(!vars.contains(variable))variable=vars.first;
-    final records=((d.monthly['registros'] as List?)??const[]).whereType<Map<String,dynamic>>().where((r)=>r['variable']==variable).toList()..sort((a,b)=>(a['fecha'] as String).compareTo(b['fecha'] as String));
+    final records=d.monthlyRecords.where((r)=>r['variable']==variable).toList()..sort((a,b)=>'${a['fecha']}'.compareTo('${b['fecha']}'));
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      DropdownButtonFormField<String>(key:ValueKey(variable),initialValue:variable,decoration:const InputDecoration(labelText:'Variable'),items:vars.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)setState(()=>variable=v);}),
-      const SizedBox(height:10),Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        SizedBox(height:220,child:CustomPaint(size:const Size(double.infinity,220),painter:_HermesChart(records,colors.primary,colors.outlineVariant))),
-        const Text('Los meses no válidos se excluyen; los parciales se muestran con marcador hueco. No se interpolan los vacíos.',style:TextStyle(fontSize:11,height:1.5)),
-      ]))),
-      const SizedBox(height:8),for(final row in records.reversed)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Wrap(spacing:10,runSpacing:4,children:[Text(date(row['fecha']),style:const TextStyle(fontSize:12)),Text(value(row['valor']),style:mono.copyWith(fontSize:12)),Text(row['unidad'] as String? ??'',style:const TextStyle(fontSize:11)),Text(row['calidad'] as String? ??'',style:const TextStyle(fontSize:10))]),if(row['tipo_dato']=='estimado_no_calibrado')const Text('Estimado, sin calibrar',style:TextStyle(fontSize:10,color:Color(0xffb45309))),Text('Fuente: ${row['fuente']??'No informada'}',style:const TextStyle(fontSize:10,height:1.4)),_allFields(row)])),
+      SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final v in vars)Padding(padding:const EdgeInsets.only(right:8),child:ChoiceChip(label:Text(pretty(v)),selected:v==variable,onSelected:(_)=>setState(()=>variable=v)))])),
+      const SizedBox(height:10),
+      SeriesChart(key:ValueKey('$reservoir-$variable'),records),
+      const SizedBox(height:10),
+      for(final row in records.reversed)RecordCard(row),
     ]);
   }
   List<MapRing> _safeRings(Map<String,dynamic> geo){try{return parseBoundary(geo);}catch(_){return const [];}}
@@ -390,32 +359,18 @@ class _HermesDashboardPageState extends State<HermesDashboardPage> {
         if(dam.length==2)FilterChip(label:const Text('Presa'),selected:showDam,onSelected:(v)=>setState(()=>showDam=v)),
       ]),
       Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Flexible(child:const Text('Opacidad',style:TextStyle(fontSize:12),overflow:TextOverflow.ellipsis)),Text('${(layerOpacity*100).round()} %',style:mono.copyWith(fontSize:11))]),Slider(value:layerOpacity,min:.2,max:1,divisions:16,label:'${(layerOpacity*100).round()} %',onChanged:(v)=>setState(()=>layerOpacity=v))]),
-      SizedBox(height:300,child:FlutterMap(key:ValueKey('${reservoir}-${layer}-${selectedDate}-${mapBase}-${showWater}-${showDomain}-${showWatershed}-${showDam}'),options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:area,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
+      SizedBox(height:380,child:ClipRRect(borderRadius:BorderRadius.circular(14),child:FlutterMap(key:ValueKey('${reservoir}-${layer}-${selectedDate}-${mapBase}-${showWater}-${showDomain}-${showWatershed}-${showDam}'),options:MapOptions(initialCameraFit:CameraFit.bounds(bounds:area,padding:const EdgeInsets.all(16)),minZoom:7,maxZoom:18),children:[
         if(widget.networkLayers&&mapBase=='sat')TileLayer(urlTemplate:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
         if(widget.networkLayers&&mapBase=='mapa')TileLayer(urlTemplate:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',subdomains:const['a','b','c','d'],userAgentPackageName:'co.edu.unal.sedimentos.gestion_sedimentos',maxZoom:19),
         if(widget.networkLayers)OverlayImageLayer(overlayImages:[OverlayImage(bounds:area,imageProvider:NetworkImage(uri.toString()),opacity:layerOpacity)]),
         if(polygons.isNotEmpty)PolygonLayer(polygons:polygons),
         RichAttributionWidget(attributions:[TextSourceAttribution(mapBase=='sat'?'Fondo: Esri, Maxar, Earthstar Geographics':'© OpenStreetMap · © CARTO')]),
         if(showDam&&dam.length==2)CircleLayer(circles:[CircleMarker(point:LatLng((dam[0] as num).toDouble(),(dam[1] as num).toDouble()),radius:7,color:Colors.red,borderColor:Colors.white,borderStrokeWidth:2)]),
-      ])),
+      ]))),
       if(layer=='rgb')const Text('Color natural · bandas B04, B03 y B02',style:TextStyle(fontSize:11)),
       if(colors.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(legendLabel,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600)),Container(height:10,decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),gradient:LinearGradient(colors:colors))),if(legend is Map)Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('${legend['min']??''}',style:mono.copyWith(fontSize:10)),Text('${legend['max']??''}',style:mono.copyWith(fontSize:10))]) ])),
       if(d.monthlyPolygon.isEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('No hay un polígono mensual publicado para este periodo.',style:TextStyle(fontSize:11))),
       Text('${layer.toUpperCase()} · ${selected['fecha']} · ${layer=='ndti'?'Indicador relativo, sin calibrar':layer=='sst'?'Estimado, sin calibrar':'Capa publicada por HERMES'} · Fuente HERMES API v1',style:const TextStyle(fontSize:11,height:1.6)),
     ]);
   }
-}
-class _HermesChart extends CustomPainter {
-  final List<Map<String,dynamic>> rows;final Color line,grid;
-  _HermesChart(this.rows,this.line,this.grid);
-  @override void paint(Canvas canvas,Size size){
-    final valid=rows.where((r)=>r['calidad']!='no_valido'&&r['valor'] is num).toList();
-    if(valid.isEmpty)return;
-    final values=valid.map((r)=>(r['valor'] as num).toDouble()).toList(),lo=values.reduce((a,b)=>a<b?a:b),hi=values.reduce((a,b)=>a>b?a:b),span=(hi-lo)==0?1:hi-lo;
-    const left=42.0,top=14.0,bottom=28.0;final width=size.width-left-8,height=size.height-top-bottom;
-    for(var i=0;i<3;i++){final y=top+i*height/2;canvas.drawLine(Offset(left,y),Offset(size.width-8,y),Paint()..color=grid);final tp=TextPainter(text:TextSpan(text:(hi-i*span/2).toStringAsFixed(2),style:const TextStyle(fontSize:9)),textDirection:TextDirection.ltr)..layout();tp.paint(canvas,Offset(0,y-6));}
-    Offset? previous;
-    for(var i=0;i<rows.length;i++){final r=rows[i];final ok=r['calidad']!='no_valido'&&r['valor'] is num;if(!ok){previous=null;continue;}final v=(r['valor'] as num).toDouble();final x=left+(rows.length<2?0:i*width/(rows.length-1));final y=top+(hi-v)*height/span;final point=Offset(x,y);if(r['calidad']=='valido'&&previous!=null)canvas.drawLine(previous,point,Paint()..color=line..strokeWidth=2);if(r['calidad']=='parcial'){canvas.drawCircle(point,3.8,Paint()..color=Colors.orange..style=PaintingStyle.stroke..strokeWidth=1.5);}else{canvas.drawCircle(point,3.8,Paint()..color=line);}previous=point;}
-  }
-  @override bool shouldRepaint(covariant _HermesChart old)=>old.rows!=rows||old.line!=line||old.grid!=grid;
 }

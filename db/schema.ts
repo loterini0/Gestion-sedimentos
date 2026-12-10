@@ -1,4 +1,2 @@
-// Intentionally empty by default.
-// Add Drizzle tables here when the site actually needs a database.
-// See examples/d1/db/schema.ts for an opt-in example.
+// Esquema de Drizzle sin tablas propias: los datos viven en Supabase (ver j3/supabase).
 export {};

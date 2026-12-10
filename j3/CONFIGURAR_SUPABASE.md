@@ -4,7 +4,7 @@
 
 Estado al 5 de diciembre de 2026: proyecto `gestion-sedimentos` creado y estructura inicial aplicada. Proyecto: `ovvgvwknkvxypmafpygs`. API: https://ovvgvwknkvxypmafpygs.supabase.co. Cuentas de la aplicación y alojamiento externo pendientes.
 
-La migración `20261205142337_initialize_private_sedimentos_platform` ya está aplicada; no volver a ejecutar la inicialización. Véase [estado y criterios](../deploy/ESTADO_Y_CRITERIOS.md).
+La migración `20261205142337_initialize_private_sedimentos_platform` ya está aplicada; no volver a ejecutar la inicialización. Véase [guía de entrega](../docs/ENTREGA.md).
 
 ## Creación de una instalación nueva
 

@@ -42,6 +42,7 @@ function parseView(raw:string,role?:Role):View{
 }
 const initials=(email:string)=>email.split('@')[0].split(/[._-]/).filter(Boolean).slice(0,2).map(p=>p[0]!.toUpperCase()).join('')||'?';
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- el host externo pasa externalHost; la página aún no lo usa
 export default function PlatformPage(_props:{externalHost?:boolean}){
  const [session,setSession]=useState<Session|null>(null);
  const [failure,setFailure]=useState('');

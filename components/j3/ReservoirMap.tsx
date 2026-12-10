@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Map as LeafletMap,Layer} from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -22,11 +22,12 @@ async function json<T>(path:string,signal:AbortSignal):Promise<T>{
 export default function ReservoirMap({reservoirs,selected,onSelect,height='22rem'}:{reservoirs:MapReservoir[];selected:string;onSelect:(id:string)=>void;height?:string}){
  const box=useRef<HTMLDivElement>(null);
  const map=useRef<LeafletMap|null>(null);
- const layers=useRef(new Map<string,Layer[]>());
+ const layers=useMemo(()=>new Map<string,Layer[]>(),[]);
  const [state,setState]=useState<'loading'|'ready'|'error'>('loading');
  const [period,setPeriod]=useState('');
- const select=useRef(onSelect);select.current=onSelect;
- const current=useRef(selected);current.current=selected;
+ const select=useRef(onSelect);
+ const current=useRef(selected);
+ useEffect(()=>{select.current=onSelect;current.current=selected;});
 
  useEffect(()=>{
   const controller=new AbortController();let disposed=false;
@@ -65,20 +66,20 @@ export default function ReservoirMap({reservoirs,selected,onSelect,height='22rem
       dam.on('click',()=>select.current(r.id));dam.addTo(m);items.push(dam);bounds.extend(r.dam);
      }
     }catch{/* una capa ausente no impide mostrar las demás */}
-    layers.current.set(r.id,items);
+    layers.set(r.id,items);
    }
    if(disposed)return;
    if(bounds.isValid())m.fitBounds(bounds,{padding:[18,18]});
-   setState(layers.current.size?'ready':'error');
+   setState(layers.size?'ready':'error');
    requestAnimationFrame(()=>m.invalidateSize());
   }).catch(()=>{if(!disposed)setState('error');});
-  return()=>{disposed=true;controller.abort();map.current?.remove();map.current=null;layers.current.clear();};
+  return()=>{disposed=true;controller.abort();map.current?.remove();map.current=null;layers.clear();};
  // El mapa se monta una vez por lista de embalses; la selección solo cambia estilos.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[reservoirs.map(r=>r.id).join(',')]);
 
  useEffect(()=>{
-  for(const [id,items] of layers.current)for(const layer of items){
+  for(const [id,items] of layers)for(const layer of items){
    const styled=layer as Layer&{setStyle?:(s:Record<string,unknown>)=>void};
    if(typeof styled.setStyle==='function'&&!('getRadius' in layer))styled.setStyle({weight:id===selected?3:2,fillOpacity:id===selected?.26:.18,color:id===selected?'#00e5ff':'#9fdcff'});
   }

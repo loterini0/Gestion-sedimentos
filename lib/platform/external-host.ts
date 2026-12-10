@@ -28,7 +28,7 @@ export function createExternalHost(deps:ApiDependencies,assets:{fetch(request:Re
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Método no permitido',{status:405,headers:privateHeaders});
     if(url.pathname==='/'||url.pathname==='/explorar'){
       const id=url.searchParams.get('embalse');
-      return new Response(request.method==='HEAD'?null:url.pathname==='/'?publicHomeHtml().replace('</nav>','<a href="/hermes">Resultados HERMES</a></nav>'):id?publicSampleHtml(id):publicCatalogHtml(),{status:url.pathname==='/explorar'&&id&&!reservoirSample(id)?404:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
+      return new Response(request.method==='HEAD'?null:url.pathname==='/'?publicHomeHtml():id?publicSampleHtml(id):publicCatalogHtml(),{status:url.pathname==='/explorar'&&id&&!reservoirSample(id)?404:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
     }
     if(url.pathname==='/login')return new Response(request.method==='HEAD'?null:loginHtml(deps.configured,safeConsultationSearch(url.search,dates,ids)),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8'}});
     // Only the exact, licensed font assets needed by the public login are public.

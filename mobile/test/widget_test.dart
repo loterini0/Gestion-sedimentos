@@ -32,7 +32,7 @@ class FakeHermesClient extends HermesClient {
 
 void main(){
   testWidgets('visor HERMES expone las seis capas, selector temporal y controles cartográficos',(tester)async{
-    tester.view.physicalSize=const Size(390,844);
+    tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home:HermesDashboardPage(client:FakeHermesClient(),networkLayers:false)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds:250));

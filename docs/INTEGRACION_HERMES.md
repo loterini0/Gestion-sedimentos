@@ -32,6 +32,14 @@ La plataforma consume HERMES mediante el proxy público `/api/public/v1/hermes/`
 6. Distinguir última escena de última escena válida.
 7. NDTI y otros índices espectrales son indicadores relativos; no equivalen a concentración de sedimentos.
 
+## Organización del visor web (`/explorar`)
+
+- Usa la plantilla institucional del sitio público: cabecera, pie, tema claro u oscuro y panel de lectura.
+- Filtros globales: embalse (`?embalse=amani|betania`) y año (`?anio=AAAA`; sin el parámetro se muestran todos los años).
+- El año filtra las series y sus tablas, los meses de capas, los contornos mensuales, el historial de alertas, la bitácora y las alertas de deforestación. Los indicadores del resumen muestran siempre el último valor publicado.
+- Secciones como pestañas enlazables: `#resumen`, `#series`, `#mapa`, `#alertas`, `#bitacora` y `#cuenca`. El enlace antiguo `#panorama` abre el resumen.
+- `?embed=1` oculta la cabecera y el pie para insertar el visor en otra página.
+
 ## Acceso y permisos
 
 - La consulta de resultados HERMES publicados es pública y no requiere iniciar sesión.

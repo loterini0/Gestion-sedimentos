@@ -39,6 +39,19 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4173/ >/dev/null
           curl -fsS http://127.0.0.1:4173/hermes >/dev/null
+      - name: Comprobar el proxy HERMES contra la fuente real
+        if: steps.preview.outcome == 'success'
+        run: |
+          for path in catalogo estado amani/resumen.json betania/resumen.json; do
+            ok=0
+            for i in 1 2 3; do
+              code=$(curl -s -o /tmp/hermes.json -w '%{http_code}' "http://127.0.0.1:4173/api/public/v1/hermes/$path")
+              if [ "$code" = "200" ] && grep -q '"esquema"' /tmp/hermes.json; then ok=1; break; fi
+              sleep 3
+            done
+            echo "$path -> $code"
+            [ "$ok" = "1" ] || { cat /tmp/hermes.json; exit 1; }
+          done
       - name: Comprobar interfaz del portal
         if: steps.preview.outcome == 'success'
         run: python scripts/check-platform-ui.py
